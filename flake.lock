@@ -3,11 +3,11 @@
     "aws-agent-toolkit": {
       "flake": false,
       "locked": {
-        "lastModified": 1795834819,
-        "narHash": "sha256-bPyd/qizNNxV7MiGI+fFyryk4jw8eFgnuWcpBHKmVVU=",
+        "lastModified": 1795876456,
+        "narHash": "sha256-vpgDM/gRdKoLPG/XqPdggk8iczGddKq8c6x8afIwHEY=",
         "owner": "aws",
         "repo": "agent-toolkit-for-aws",
-        "rev": "f093b5b973afc21a03c393a97f248f3007d03fe8",
+        "rev": "fbcd1568f555ec13c7799dccc34e3b99f6b3c915",
         "type": "github"
       },
       "original": {
@@ -285,11 +285,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1795831089,
-        "narHash": "sha256-cwO9VHA37d4DCJOCBOHL0eFNVL6jCjLCNcREc7S8N+g=",
+        "lastModified": 1795878544,
+        "narHash": "sha256-hzTAYCAWnfZ8/t5bNjMqUMmK7ea343yCpEBTrzmDAw4=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "512d27e2882c99d80648a121b88de0c4b0426119",
+        "rev": "f47997853542314f503d1ab2701a5273d8a603ca",
         "type": "github"
       },
       "original": {
