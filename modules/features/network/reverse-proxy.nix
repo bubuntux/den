@@ -210,7 +210,7 @@
               "github.com/hslatman/caddy-crowdsec-bouncer@v0.13.1"
               "github.com/mholt/caddy-ratelimit@v0.1.0"
             ];
-            hash = "sha256-d1ddUQJ/bzusOwsSK4jq8ZfDtGd9qkCZ7dZ0655ilV4=";
+            hash = "sha256-QCsUnN8cvwaum/vQQOopwV9MZ5LUYxmkKdgn6H3gpPA=";
           };
 
           environmentFile = config.sops.secrets.caddy_env.path;

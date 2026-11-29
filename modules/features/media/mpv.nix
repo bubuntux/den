@@ -41,7 +41,19 @@ in
 
       programs.mpv = {
         enable = true;
-        package = pkgs.mpv;
+        # Avoid deno/rusty-v8 rebuild failures on unstable; scripts live here
+        # because Home Manager forbids setting both `package` and `scripts`.
+        package = pkgs.mpv.override {
+          yt-dlp = pkgs.yt-dlp.override { jsRuntime = pkgs.quickjs-ng; };
+          scripts = with pkgs; [
+            mpvScripts.mpris
+            mpvScripts.sponsorblock
+            mpvScripts.reload # auto-reload the stream on a stall/EOF
+            mpvScripts.chapterskip # auto-skip intro/outro/sponsor chapters
+            mpvScripts.uosc # modern OSC with menus and chapter markers
+            mpvScripts.thumbfast # seekbar thumbnail previews (used by uosc)
+          ];
+        };
         config = {
           vo = "gpu-next"; # libplacebo video output (not a profile)
           ao = "pipewire";
@@ -51,15 +63,8 @@ in
           # uosc replaces the built-in OSC; disable both to avoid overlap.
           osc = "no";
           osd-bar = "no";
+          ytdl-raw-options = "js-runtimes=quickjs";
         };
-        scripts = with pkgs; [
-          mpvScripts.mpris
-          mpvScripts.sponsorblock
-          mpvScripts.reload # auto-reload the stream on a stall/EOF
-          mpvScripts.chapterskip # auto-skip intro/outro/sponsor chapters
-          mpvScripts.uosc # modern OSC with menus and chapter markers
-          mpvScripts.thumbfast # seekbar thumbnail previews (used by uosc)
-        ];
         profiles = {
           big-cache = {
             cache = "yes";
