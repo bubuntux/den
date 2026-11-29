@@ -50,8 +50,8 @@ jobs:
     # Machines auto-upgrade from `green`, never from main, so a red build leaves
     # them on the last commit that actually built instead of retrying a broken
     # tree nightly. Plain push, so an out-of-order run is rejected rather than
-    # moving green backwards. The heal path below cannot reach here — a healed
-    # main waits for the next push to be promoted.
+    # moving green backwards. The heal path below cannot reach here — commit-fix
+    # advances green itself after heal-build passes.
     runs-on: ubuntu-latest
     needs: [check, build]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -101,6 +101,7 @@ jobs:
     with:
       caddy-hash: ${{ needs.heal.outputs.new-hash }}
       upload-error-logs: true
+      error-log-prefix: heal-error
       fail-fast: false
     secrets:
       CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}

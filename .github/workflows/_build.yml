@@ -10,6 +10,10 @@ on:
         description: 'Upload build logs as artifacts on failure'
         type: boolean
         default: false
+      error-log-prefix:
+        description: 'Prefix for uploaded error log artifact names'
+        type: string
+        default: 'error'
       fail-fast:
         description: 'Stop remaining builds when one fails'
         type: boolean
@@ -98,7 +102,7 @@ jobs:
       # the network. Saved even on failure so a partial fetch still counts.
       - name: Restore Nix fetcher cache
         id: nix-fetch-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ~/.cache/nix
           key: nix-fetch-${{ matrix.host }}-${{ hashFiles('flake.lock') }}
@@ -129,11 +133,11 @@ jobs:
         if: failure() && inputs.upload-error-logs
         uses: actions/upload-artifact@v7
         with:
-          name: error-nixos-${{ matrix.host }}
+          name: ${{ inputs.error-log-prefix }}-nixos-${{ matrix.host }}
           path: build.log
       - name: Save Nix fetcher cache
         if: always() && steps.nix-fetch-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ~/.cache/nix
           key: nix-fetch-${{ matrix.host }}-${{ hashFiles('flake.lock') }}
@@ -175,7 +179,7 @@ jobs:
           swap-storage: true
       - name: Restore Nix fetcher cache
         id: nix-fetch-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ~/.cache/nix
           key: nix-fetch-${{ matrix.home.name }}-${{ hashFiles('flake.lock') }}
@@ -201,11 +205,11 @@ jobs:
         if: failure() && inputs.upload-error-logs
         uses: actions/upload-artifact@v7
         with:
-          name: error-hm-${{ matrix.home.name }}
+          name: ${{ inputs.error-log-prefix }}-hm-${{ matrix.home.name }}
           path: build.log
       - name: Save Nix fetcher cache
         if: always() && steps.nix-fetch-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ~/.cache/nix
           key: nix-fetch-${{ matrix.home.name }}-${{ hashFiles('flake.lock') }}

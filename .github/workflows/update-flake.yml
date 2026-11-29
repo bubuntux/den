@@ -127,6 +127,7 @@ jobs:
       artifact-name: update-data
       caddy-hash: ${{ needs.heal.outputs.new-hash }}
       upload-error-logs: true
+      error-log-prefix: heal-error
       fail-fast: false
     secrets:
       CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
@@ -149,7 +150,7 @@ jobs:
       - name: Download error logs
         uses: actions/download-artifact@v8
         with:
-          pattern: error-*
+          pattern: ${{ needs.heal.outputs.matched == 'true' && 'heal-error-*' || 'error-*' }}
           path: errors
         continue-on-error: true
       # Re-apply the refreshed hash into the checked-out tree so the commit /
@@ -245,10 +246,8 @@ jobs:
           git push origin HEAD:refs/heads/green
       - name: Build PR body
         if: steps.decide.outputs.action == 'pr'
-        id: pr-body
         run: |
           {
-            echo 'body<<EOF'
             echo 'Automated flake input update.'
             if [ "${{ needs.update.outputs.kotlin-lsp-bumped }}" = "true" ]; then
               echo ''
@@ -266,14 +265,14 @@ jobs:
               echo '`nix flake check` **failed** after updating inputs.'
               echo ''
               echo '```'
-              cat check-after.log 2>/dev/null || echo 'No log available'
+              tail -n 200 check-after.log 2>/dev/null || echo 'No log available'
               echo '```'
             fi
 
             if [ "${{ steps.decide.outputs.reason }}" = "build-failure" ]; then
               echo ''
               echo '### Build failures'
-              echo 'The following configurations **failed to build** after updating inputs.'
+              echo 'The following configurations **failed to build** after updating inputs (showing last 100 lines per log).'
               if [ "${{ needs.heal.outputs.matched }}" = "true" ]; then
                 echo ''
                 echo ':wrench: A caddy plugin hash drift was detected and auto-patched, but the rebuild still failed.'
@@ -281,15 +280,24 @@ jobs:
                 echo ''
               fi
               if [ -d errors ]; then
-                for dir in errors/error-*/; do
-                  [ -d "$dir" ] || continue
-                  name=$(basename "$dir" | sed 's/^error-//')
+                # download-artifact omits the <artifact-name>/ subdir when only one artifact matches.
+                if [ -f errors/build.log ]; then
                   echo ''
-                  echo "#### $name"
+                  echo '#### Failed configuration'
                   echo '```'
-                  cat "$dir/build.log"
+                  tail -n 100 errors/build.log
                   echo '```'
-                done
+                else
+                  for dir in errors/*/; do
+                    [ -d "$dir" ] || continue
+                    name=$(basename "$dir" | sed -E 's/^(heal-)?error-//')
+                    echo ''
+                    echo "#### $name"
+                    echo '```'
+                    tail -n 100 "$dir/build.log"
+                    echo '```'
+                  done
+                fi
               fi
             fi
 
@@ -310,9 +318,10 @@ jobs:
             fi
 
             echo ''
+            echo "Full logs: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo ''
             echo 'Review before merging.'
-            echo 'EOF'
-          } >> "$GITHUB_OUTPUT"
+          } > "$RUNNER_TEMP/pr-body.md"
       - name: Create PR for review
         if: steps.decide.outputs.action == 'pr'
         uses: peter-evans/create-pull-request@v8
@@ -323,4 +332,4 @@ jobs:
             build(flake): update inputs (${{ steps.decide.outputs.reason == 'check-failure' && 'check failure' || steps.decide.outputs.reason == 'build-failure' && 'build failure' || 'new warnings' }})
           branch: auto/flake-update
           delete-branch: true
-          body: ${{ steps.pr-body.outputs.body }}
+          body-path: ${{ runner.temp }}/pr-body.md
