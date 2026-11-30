@@ -3,11 +3,11 @@
     "aws-agent-toolkit": {
       "flake": false,
       "locked": {
-        "lastModified": 1795876456,
-        "narHash": "sha256-vpgDM/gRdKoLPG/XqPdggk8iczGddKq8c6x8afIwHEY=",
+        "lastModified": 1795981035,
+        "narHash": "sha256-bGMg8UuWSJ2Nmmb2czZnBgBjQ7ymrO5jATljzoLgVx4=",
         "owner": "aws",
         "repo": "agent-toolkit-for-aws",
-        "rev": "fbcd1568f555ec13c7799dccc34e3b99f6b3c915",
+        "rev": "909552d73bb74b3e00f41b51ff79a317caea8906",
         "type": "github"
       },
       "original": {
@@ -186,11 +186,11 @@
     "glab-cli": {
       "flake": false,
       "locked": {
-        "lastModified": 1795796951,
-        "narHash": "sha256-3h5PFSthjXO8l+l12LoboR0gjanKoO6BfZQEAINHDoM=",
+        "lastModified": 1795986208,
+        "narHash": "sha256-flv2vuyQN9YHjuHR6oDkPukrwo0UEI5c+bGq+cCYPrM=",
         "owner": "gitlab-org",
         "repo": "cli",
-        "rev": "9858866c61b13bfdcb0551b407fa558c4c868d8a",
+        "rev": "de09c7457afc7b1a2eaec5a8c74dabf7afd8af3b",
         "type": "gitlab"
       },
       "original": {
@@ -285,11 +285,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1795940014,
-        "narHash": "sha256-4b3ruDKTtkiwe87hAB37LqNFZ7850sPsMruqT4h7pFo=",
+        "lastModified": 1795996127,
+        "narHash": "sha256-GN5wEHqcSClorAVaEnfP9DkHtZuEdMPieCsCbcGSryw=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "258e063b4dc28f433c3e3a3ec490905a466513ae",
+        "rev": "f73f867db988750e621b636ca9dd96270517a50a",
         "type": "github"
       },
       "original": {
@@ -334,11 +334,11 @@
     },
     "nixpkgs-unstable": {
       "locked": {
-        "lastModified": 1795926646,
-        "narHash": "sha256-2a2uwFkmmj+mp2ZOUZj06gzFxuQG8g0REVqYSTqiM20=",
-        "rev": "ebe7efa7572dcf8cac6afe2bba35317d69a76aa6",
+        "lastModified": 1795959198,
+        "narHash": "sha256-5EFZaov0q2rc2+iyo6SZwY8qZcJ/TjB0v9i/UniJoZI=",
+        "rev": "d9479961b0aad699cf4ab2f6b5b4d8751dabeaea",
         "type": "tarball",
-        "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1132413.ebe7efa7572d/nixexprs.tar.xz"
+        "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1132592.d9479961b0aa/nixexprs.tar.xz"
       },
       "original": {
         "type": "tarball",
@@ -360,11 +360,11 @@
     },
     "nixpkgs_3": {
       "locked": {
-        "lastModified": 1795745122,
-        "narHash": "sha256-N/7kyclnRCYhFkDm/wd54JuWTAH+oj8iScl8jb9OcU4=",
-        "rev": "2ced669bc364aaadc953d5891c0d3edb6f521a00",
+        "lastModified": 1795963614,
+        "narHash": "sha256-IZIoFLlkJAW0aMWocIJ99SocfGk1WFrUiDZCH1UdUe0=",
+        "rev": "9aa1957a97793db1ac0df0b9f6a9d1da286a24f9",
         "type": "tarball",
-        "url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15358.2ced669bc364/nixexprs.tar.xz"
+        "url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15439.9aa1957a9779/nixexprs.tar.xz"
       },
       "original": {
         "type": "tarball",
