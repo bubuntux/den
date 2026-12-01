@@ -21,7 +21,7 @@ outside it. Repo-wide rules are in the root `AGENTS.md`.
 
 All but the two `*-config` checks are **evaluation-only**; those run a validator over generated files and build nothing else.
 
-**Host builds deliberately do *not* live here**, even though `nix flake check` is the obvious place for them: `.github/workflows/_build.yml` already builds every host in a matrix with per-host error logs, and `ci.yml` gates `build` on `check` while `heal` fires on `build` *failing*. A host build inside `checks` moves a caddy-hash drift from `build` (fails → heal runs) to `check` (fails → build skipped → heal never runs), silently disabling the caddy self-heal. Build a host by hand instead:
+**Host builds deliberately do *not* live here**, even though `nix flake check` is the obvious place for them: `.github/workflows/_build.yml` already builds every host in a matrix with per-host error logs, and `ci.yml`'s `commit-fix` requires `check` to pass before committing a `heal` fix and advancing `green`. A host build inside `checks` turns a caddy-hash drift into a `check` failure, blocking `commit-fix` and silently disabling the caddy self-heal. Build a host by hand instead:
 
 ```bash
 nix build .#nixosConfigurations.<host>.config.system.build.toplevel
@@ -46,7 +46,7 @@ The desktop checks carry the most weight, because `den.desktop`'s assertions are
 
 ## Booted-VM tests
 
-Four of them, in `modules/core/tests.nix`, deliberately **not** flake checks — `nix flake check` gates CI's `build` job and `heal` only fires when `build` fails, so anything heavy or flaky in `checks` turns a caddy-hash drift into a skipped build and a dead self-heal.
+Four of them, in `modules/core/tests.nix`, deliberately **not** flake checks — `ci.yml`'s `promote` and `commit-fix` require `nix flake check` to pass, so anything heavy or flaky in `checks` blocks promotion and turns a caddy-hash drift into a dead self-heal.
 
 | test | what it proves |
 |---|---|

@@ -37,7 +37,6 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           exit $status
   build:
-    needs: check
     uses: ./.github/workflows/_build.yml
     with:
       # Collect all failures so heal can inspect every log, not just the
@@ -111,9 +110,10 @@ jobs:
     # the PR head ref; on push-to-main we push directly to main, same
     # as update-flake.yml's commit-to-main path.
     runs-on: ubuntu-latest
-    needs: [heal, heal-build]
+    needs: [check, heal, heal-build]
     if: >-
       always()
+      && needs.check.result == 'success'
       && needs.heal.outputs.matched == 'true'
       && needs.heal-build.result == 'success'
     steps:
