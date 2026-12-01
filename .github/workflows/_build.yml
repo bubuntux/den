@@ -89,15 +89,15 @@ jobs:
           name: den
           authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
       - name: Free disk space
-        uses: jlumbroso/free-disk-space@v1.3.1
-        with:
-          tool-cache: true
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: false
-          docker-images: true
-          swap-storage: true
+        run: |
+          sudo swapoff -a || true
+          sudo rm -rf /usr/local/lib/android &
+          sudo rm -rf /usr/share/dotnet &
+          sudo rm -rf /opt/ghc /usr/local/.ghcup &
+          sudo rm -rf /opt/hostedtoolcache &
+          sudo rm -rf /mnt/swapfile &
+          wait
+          df -h /
       # Cache eval-time fetches so a cold runner answers them without
       # the network. Saved even on failure so a partial fetch still counts.
       - name: Restore Nix fetcher cache
@@ -166,17 +166,6 @@ jobs:
         with:
           name: den
           authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
-      - name: Free disk space
-        if: runner.os == 'Linux'
-        uses: jlumbroso/free-disk-space@v1.3.1
-        with:
-          tool-cache: true
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: false
-          docker-images: true
-          swap-storage: true
       - name: Restore Nix fetcher cache
         id: nix-fetch-cache
         uses: actions/cache/restore@v6
