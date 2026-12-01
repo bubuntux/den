@@ -22,6 +22,15 @@ jobs:
         with:
           name: den
           skipPush: true
+      - name: Restore Nix fetcher cache
+        id: nix-fetch-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/nix
+          key: nix-fetch-check-${{ hashFiles('flake.lock') }}
+          restore-keys: |
+            nix-fetch-check-
+            nix-fetch-
       - name: Flake check
         run: |
           set -o pipefail
@@ -36,6 +45,12 @@ jobs:
           tail -20 check.log >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           exit $status
+      - name: Save Nix fetcher cache
+        if: always() && steps.nix-fetch-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/nix
+          key: nix-fetch-check-${{ hashFiles('flake.lock') }}
   build:
     uses: ./.github/workflows/_build.yml
     with:

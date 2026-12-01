@@ -490,24 +490,26 @@
       # rather than an anchor -- the opposite of the rule above, and the reason
       # it needs its own probe. Cheap on purpose: no activation package is
       # forced, only the units are read.
+      ironbarHome =
+        (probe [
+          self.modules.nixos.bundle-host
+          self.modules.nixos.profile-workstation
+          {
+            den.desktop.loginManager = "greetd";
+            den.desktop.bar = "ironbar";
+            # Both installed, which is the interesting case: the units of the
+            # bar that did not win must exist and be wanted by nothing.
+            den.desktop.barsInstalled = [
+              "waybar"
+              "ironbar"
+            ];
+            services.displayManager.defaultSession = "sway";
+          }
+        ]).home-manager.users.bbtux;
+
       ironbarFailures =
         let
-          c = probe [
-            self.modules.nixos.bundle-host
-            self.modules.nixos.profile-workstation
-            {
-              den.desktop.loginManager = "greetd";
-              den.desktop.bar = "ironbar";
-              # Both installed, which is the interesting case: the units of the
-              # bar that did not win must exist and be wanted by nothing.
-              den.desktop.barsInstalled = [
-                "waybar"
-                "ironbar"
-              ];
-              services.displayManager.defaultSession = "sway";
-            }
-          ];
-          units = c.home-manager.users.bbtux.systemd.user.services;
+          units = ironbarHome.systemd.user.services;
           wantedBy = n: units.${n}.Install.WantedBy or [ ];
           # The bar follows the session; its producers follow the bar, so
           # starting one unit by hand brings up the whole set.
@@ -541,34 +543,34 @@
       # den.desktop.terminal has to install one terminal and uninstall the
       # other, and the command sway spawns has to be the one that module states
       # -- footclient, not foot, which no evaluated package list would show.
+      # foot reaches its server through footclient; ghostty is spawned
+      # directly. Keyed by module name, which is what the option takes.
+      terminalExpected = {
+        foot = "footclient";
+        ghostty = "ghostty";
+      };
+
+      # One probe per terminal, bound once: each is a whole NixOS plus Home
+      # Manager evaluation, shared by terminalFailures and ghostty-config.
+      terminalHomes = lib.mapAttrs (
+        name: _:
+        (probe [
+          self.modules.nixos.bundle-host
+          self.modules.nixos.profile-workstation
+          {
+            den.desktop.loginManager = "greetd";
+            den.desktop.terminal = name;
+            services.displayManager.defaultSession = "sway";
+          }
+        ]).home-manager.users.bbtux
+      ) terminalExpected;
+
       terminalFailures =
         let
-          # foot reaches its server through footclient; ghostty is spawned
-          # directly. Keyed by module name, which is what the option takes.
-          expected = {
-            foot = "footclient";
-            ghostty = "ghostty";
-          };
-
-          # One probe per terminal, bound once: each is a whole NixOS plus Home
-          # Manager evaluation, and footServer below reads the same home.
-          homes = lib.mapAttrs (
-            name: _:
-            (probe [
-              self.modules.nixos.bundle-host
-              self.modules.nixos.profile-workstation
-              {
-                den.desktop.loginManager = "greetd";
-                den.desktop.terminal = name;
-                services.displayManager.defaultSession = "sway";
-              }
-            ]).home-manager.users.bbtux
-          ) expected;
-
           check =
             name:
             let
-              hm = homes.${name};
+              hm = terminalHomes.${name};
               other = if name == "foot" then "ghostty" else "foot";
               enabled = t: hm.programs.${t}.enable or false;
               spawned = hm.wayland.windowManager.sway.config.terminal;
@@ -577,19 +579,19 @@
               !enabled name
             ) "programs.${name}.enable is false when den.desktop.terminal = \"${name}\""
             ++ lib.optional (enabled other) "programs.${other} is installed even though den.desktop.terminal = \"${name}\""
+            ++
+              lib.optional (spawned != terminalExpected.${name})
+                "sway spawns ${spawned} when den.desktop.terminal = \"${name}\", expected ${terminalExpected.${name}}"
             ++ lib.optional (
-              spawned != expected.${name}
-            ) "sway spawns ${spawned} when den.desktop.terminal = \"${name}\", expected ${expected.${name}}"
-            ++ lib.optional (
-              !lib.hasInfix "-terminal ${expected.${name}} " hm.wayland.windowManager.sway.config.menu
-            ) "the rofi launcher does not pass -terminal ${expected.${name}}";
+              !lib.hasInfix "-terminal ${terminalExpected.${name}} " hm.wayland.windowManager.sway.config.menu
+            ) "the rofi launcher does not pass -terminal ${terminalExpected.${name}}";
 
           # The server is a companion like any other: it must follow the shared
           # session target, not graphical-session.target, or a GNOME login in
           # the same home starts a foot server it has no terminal for.
           footServer =
             let
-              unit = homes.foot.systemd.user.services.foot or null;
+              unit = terminalHomes.foot.systemd.user.services.foot or null;
             in
             lib.optional (unit == null) "foot.service is missing when den.desktop.terminal = \"foot\""
             ++
@@ -598,7 +600,7 @@
                   lib.generators.toPretty { } (unit.Install.WantedBy or [ ])
                 })";
         in
-        lib.concatMap check (lib.attrNames expected) ++ footServer;
+        lib.concatMap check (lib.attrNames terminalExpected) ++ footServer;
 
       # --- unit shape --------------------------------------------------------
       #
@@ -844,43 +846,25 @@
         # ironbar's config is hand-built here and read by nothing else until a
         # session starts, so let ironbar itself parse it. --validate-config
         # rejects unknown fields and bad enum variants, and needs no display.
-        ironbar-config =
-          let
-            hm =
-              (probe [
-                self.modules.nixos.bundle-host
-                self.modules.nixos.profile-workstation
-                { den.desktop.bar = "ironbar"; }
-              ]).home-manager.users.bbtux;
-          in
-          pkgs.runCommand "check-ironbar-config" { } ''
-            # Without a home it fails on its own log directory before it ever
-            # reads the config, and reports that instead of the real error.
-            export HOME=$TMPDIR
-            ${lib.getExe pkgs.ironbar} \
-              -c ${hm.xdg.configFile."ironbar/config.json".source} -t minimal --validate-config
-            touch $out
-          '';
+        ironbar-config = pkgs.runCommand "check-ironbar-config" { } ''
+          # Without a home it fails on its own log directory before it ever
+          # reads the config, and reports that instead of the real error.
+          export HOME=$TMPDIR
+          ${lib.getExe pkgs.ironbar} \
+            -c ${ironbarHome.xdg.configFile."ironbar/config.json".source} -t minimal --validate-config
+          touch $out
+        '';
 
         # Same reasoning as ironbar-config: the keys are hand-written and
         # nothing reads them until a terminal starts. +validate-config rejects
         # unknown fields and bad enum variants (window-decoration takes none,
         # not false) and needs no display.
-        ghostty-config =
-          let
-            hm =
-              (probe [
-                self.modules.nixos.bundle-host
-                self.modules.nixos.profile-workstation
-                { den.desktop.terminal = "ghostty"; }
-              ]).home-manager.users.bbtux;
-          in
-          pkgs.runCommand "check-ghostty-config" { } ''
-            export HOME=$TMPDIR
-            ${lib.getExe pkgs.ghostty} +validate-config \
-              --config-file=${hm.xdg.configFile."ghostty/config".source}
-            touch $out
-          '';
+        ghostty-config = pkgs.runCommand "check-ghostty-config" { } ''
+          export HOME=$TMPDIR
+          ${lib.getExe pkgs.ghostty} +validate-config \
+            --config-file=${terminalHomes.ghostty.xdg.configFile."ghostty/config".source}
+          touch $out
+        '';
       }
       # appa is the only host with media services, and only on its own system.
       // lib.optionalAttrs (compatibleHosts ? appa) {

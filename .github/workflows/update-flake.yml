@@ -29,13 +29,15 @@ jobs:
         with:
           name: den
           skipPush: true
-      - name: Check warnings before update
-        id: before
-        run: |
-          nix flake check 2> check-before.log || true
-          count=$(grep -ci 'warning:' check-before.log || true)
-          echo "warnings=$count" >> "$GITHUB_OUTPUT"
-          echo "Warnings before update: $count"
+      - name: Restore Nix fetcher cache
+        id: nix-fetch-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/nix
+          key: nix-fetch-update-${{ hashFiles('flake.lock') }}
+          restore-keys: |
+            nix-fetch-update-
+            nix-fetch-
       - name: Update flake inputs
         run: |
           nix flake update 2>&1 | tee update-output.log
@@ -58,6 +60,16 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
             echo ':arrow_up: flake.lock or the kotlin-lsp pin has been updated' >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Check warnings before update
+        if: steps.changes.outputs.changed == 'true'
+        id: before
+        run: |
+          git worktree add "$RUNNER_TEMP/before" HEAD
+          trap 'git worktree remove --force "$RUNNER_TEMP/before"' EXIT
+          (cd "$RUNNER_TEMP/before" && nix flake check 2> "$GITHUB_WORKSPACE/check-before.log" || true)
+          count=$(grep -ci 'warning:' check-before.log || true)
+          echo "warnings=$count" >> "$GITHUB_OUTPUT"
+          echo "Warnings before update: $count"
       - name: Check warnings after update
         if: steps.changes.outputs.changed == 'true'
         id: after
@@ -87,6 +99,12 @@ jobs:
             update-output.log
             check-before.log
             check-after.log
+      - name: Save Nix fetcher cache
+        if: always() && steps.nix-fetch-cache.outputs.cache-matched-key != format('nix-fetch-update-{0}', hashFiles('flake.lock'))
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/nix
+          key: nix-fetch-update-${{ hashFiles('flake.lock') }}
   build:
     needs: update
     if: needs.update.outputs.changed == 'true'
