@@ -26,15 +26,24 @@ on:
           artifact-path flattening that broke the old file-shuttling heal.
         type: string
         default: ''
+      hosts:
+        description: 'Pre-discovered NixOS hosts JSON array (skips discover job when set with homes)'
+        type: string
+        default: ''
+      homes:
+        description: 'Pre-discovered Home Manager configs JSON array (skips discover job when set with hosts)'
+        type: string
+        default: ''
     secrets:
       CACHIX_AUTH_TOKEN:
         required: true
 jobs:
   discover:
     runs-on: ubuntu-latest
+    if: inputs.hosts == '' || inputs.homes == ''
     outputs:
-      hosts: ${{ steps.hosts.outputs.hosts }}
-      homes: ${{ steps.homes.outputs.homes }}
+      hosts: ${{ steps.discover.outputs.hosts }}
+      homes: ${{ steps.discover.outputs.homes }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v8
@@ -45,34 +54,33 @@ jobs:
         with:
           extra_nix_config: |
             fallback = true
-      - id: hosts
-        run: |
-          hosts=$(nix eval .#nixosConfigurations --apply 'builtins.attrNames' --json)
-          echo "hosts=$hosts" >> "$GITHUB_OUTPUT"
-          echo '### Discovered configurations' >> "$GITHUB_STEP_SUMMARY"
-          echo "**NixOS hosts:** $(echo "$hosts" | jq -r 'map("`\(.)`") | join(", ")')" >> "$GITHUB_STEP_SUMMARY"
-      - id: homes
-        run: |
-          homes=$(nix eval .#homeConfigurations --json --apply \
-            'hs: map (name: { inherit name; system = hs.${name}.pkgs.stdenv.hostPlatform.system; }) (builtins.attrNames hs)' \
-            | jq -c 'map(. + { runner: ({
-                "x86_64-linux": "ubuntu-latest",
-                "aarch64-linux": "ubuntu-24.04-arm",
-                "aarch64-darwin": "macos-latest"
-              }[.system] // error("no runner for \(.system)")) })')
-          echo "homes=$homes" >> "$GITHUB_OUTPUT"
-          if [ "$(echo "$homes" | jq 'length')" -gt 0 ]; then
-            echo "**Home Manager:** $(echo "$homes" | jq -r 'map("`\(.name)`") | join(", ")')" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo '**Home Manager:** none' >> "$GITHUB_STEP_SUMMARY"
-          fi
+      - name: Restore Nix fetcher cache
+        id: nix-fetch-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/nix
+          key: nix-fetch-discover-${{ hashFiles('flake.lock') }}
+          restore-keys: |
+            nix-fetch-discover-
+            nix-fetch-
+      - id: discover
+        uses: ./.github/actions/discover-configs
+      - name: Save Nix fetcher cache
+        if: always() && steps.nix-fetch-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/nix
+          key: nix-fetch-discover-${{ hashFiles('flake.lock') }}
   hosts:
     runs-on: ubuntu-latest
     needs: discover
+    if: >-
+      !cancelled()
+      && (needs.discover.result == 'success' || needs.discover.result == 'skipped')
     strategy:
       fail-fast: ${{ inputs.fail-fast }}
       matrix:
-        host: ${{ fromJSON(needs.discover.outputs.hosts) }}
+        host: ${{ fromJSON(inputs.hosts || needs.discover.outputs.hosts) }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v8
@@ -146,11 +154,14 @@ jobs:
     runs-on: ${{ matrix.home.runner }}
     needs: discover
     timeout-minutes: 60
-    if: ${{ fromJSON(needs.discover.outputs.homes)[0] != null }}
+    if: >-
+      !cancelled()
+      && (needs.discover.result == 'success' || needs.discover.result == 'skipped')
+      && fromJSON(inputs.homes || needs.discover.outputs.homes)[0] != null
     strategy:
       fail-fast: ${{ inputs.fail-fast }}
       matrix:
-        home: ${{ fromJSON(needs.discover.outputs.homes) }}
+        home: ${{ fromJSON(inputs.homes || needs.discover.outputs.homes) }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v8

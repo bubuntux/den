@@ -1,0 +1,43 @@
+name: 'Discover flake configurations'
+description: >-
+  Evaluate nixosConfigurations and homeConfigurations in a single nix eval and
+  emit JSON arrays suitable for GitHub Actions build matrices.
+
+outputs:
+  hosts:
+    description: 'JSON array of NixOS host names.'
+    value: ${{ steps.discover.outputs.hosts }}
+  homes:
+    description: 'JSON array of Home Manager `{name, system, runner}` objects.'
+    value: ${{ steps.discover.outputs.homes }}
+
+runs:
+  using: 'composite'
+  steps:
+    - id: discover
+      shell: bash
+      run: |
+        raw=$(nix eval --impure --json --expr '
+          let f = builtins.getFlake (toString ./.); in {
+            hosts = builtins.attrNames f.nixosConfigurations;
+            homes = map (name: {
+              inherit name;
+              system = f.homeConfigurations.${name}.pkgs.stdenv.hostPlatform.system;
+            }) (builtins.attrNames f.homeConfigurations);
+          }
+        ')
+        hosts=$(echo "$raw" | jq -c '.hosts')
+        homes=$(echo "$raw" | jq -c '.homes | map(. + { runner: ({
+            "x86_64-linux": "ubuntu-latest",
+            "aarch64-linux": "ubuntu-24.04-arm",
+            "aarch64-darwin": "macos-latest"
+          }[.system] // error("no runner for \(.system)")) })')
+        echo "hosts=$hosts" >> "$GITHUB_OUTPUT"
+        echo "homes=$homes" >> "$GITHUB_OUTPUT"
+        echo '### Discovered configurations' >> "$GITHUB_STEP_SUMMARY"
+        echo "**NixOS hosts:** $(echo "$hosts" | jq -r 'map("`\(.)`") | join(", ")')" >> "$GITHUB_STEP_SUMMARY"
+        if [ "$(echo "$homes" | jq 'length')" -gt 0 ]; then
+          echo "**Home Manager:** $(echo "$homes" | jq -r 'map("`\(.name)`") | join(", ")')" >> "$GITHUB_STEP_SUMMARY"
+        else
+          echo '**Home Manager:** none' >> "$GITHUB_STEP_SUMMARY"
+        fi

@@ -20,6 +20,8 @@ jobs:
       kotlin-lsp-bumped: ${{ steps.kotlin-lsp.outputs.bumped }}
       kotlin-lsp-old: ${{ steps.kotlin-lsp.outputs.old-version }}
       kotlin-lsp-new: ${{ steps.kotlin-lsp.outputs.new-version }}
+      hosts: ${{ steps.discover.outputs.hosts }}
+      homes: ${{ steps.discover.outputs.homes }}
     steps:
       - uses: actions/checkout@v6
       - uses: cachix/install-nix-action@v31
@@ -70,6 +72,10 @@ jobs:
           count=$(grep -ci 'warning:' check-after.log || true)
           echo "warnings=$count" >> "$GITHUB_OUTPUT"
           echo "Warnings after update: $count (before: ${{ steps.before.outputs.warnings }})"
+      - name: Discover configurations
+        if: steps.changes.outputs.changed == 'true'
+        id: discover
+        uses: ./.github/actions/discover-configs
       - name: Upload update artifacts
         if: steps.changes.outputs.changed == 'true'
         uses: actions/upload-artifact@v7
@@ -87,6 +93,8 @@ jobs:
     uses: ./.github/workflows/_build.yml
     with:
       artifact-name: update-data
+      hosts: ${{ needs.update.outputs.hosts }}
+      homes: ${{ needs.update.outputs.homes }}
       upload-error-logs: true
       fail-fast: false
     secrets:
@@ -125,6 +133,8 @@ jobs:
       # update-data carries the freshly bumped flake.lock; caddy-hash re-applies
       # the refreshed plugin hash on top of it (as a string, not a file).
       artifact-name: update-data
+      hosts: ${{ needs.update.outputs.hosts }}
+      homes: ${{ needs.update.outputs.homes }}
       caddy-hash: ${{ needs.heal.outputs.new-hash }}
       upload-error-logs: true
       error-log-prefix: heal-error
