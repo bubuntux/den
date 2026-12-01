@@ -21,7 +21,7 @@ _: {
           ${pkgs.brightnessctl}/bin/brightnessctl set 100%
         else
           ${pkgs.power-profiles-daemon}/bin/powerprofilesctl set power-saver
-          ${pkgs.brightnessctl}/bin/brightnessctl set 50%
+          ${pkgs.brightnessctl}/bin/brightnessctl set 35%
         fi
       '';
     in

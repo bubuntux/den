@@ -24,10 +24,16 @@
         pkgs.brightnessctl
         # Interactive battery viewer
         pkgs.batmon
+        pkgs.powertop
       ];
 
       # Power management
       powerManagement.enable = true;
       services.power-profiles-daemon.enable = true;
+      networking.networkmanager.wifi.powersave = true;
+      boot.kernel.sysctl."kernel.nmi_watchdog" = 0;
+      services.udev.extraRules = ''
+        ACTION=="add", SUBSYSTEM=="pci", TEST=="power/control", ATTR{power/control}="auto"
+      '';
     };
 }
