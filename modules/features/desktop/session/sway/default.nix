@@ -28,6 +28,10 @@ in
         modes = import ./_modes.nix pkgs mod;
         startupCommands = import ./_startup.nix pkgs;
 
+        # uwsm names this from the binary basename; the key is the id the
+        # session announces in XDG_CURRENT_DESKTOP.
+        anchor = "wayland-session@sway.target";
+
         # Generate workspace output assignments from monitors config
         # Each monitor with workspaces generates entries mapping those workspaces to the monitor
         workspaceAssignments = lib.flatten (
@@ -51,9 +55,7 @@ in
           waybar-sway
         ];
 
-        # uwsm names this from the binary basename; the key is the id the
-        # session announces in XDG_CURRENT_DESKTOP.
-        den.session.anchors.sway = "wayland-session@sway.target";
+        den.session.anchors.sway = anchor;
 
         wayland.windowManager.sway = {
           enable = true;
@@ -131,6 +133,12 @@ in
             ]
             ++ startupCommands;
           };
+        };
+
+        services.autotiling = {
+          enable = true;
+          package = pkgs.autotiling-rs;
+          systemdTarget = anchor;
         };
 
         # Adds only what is specific to wlroots screen capture; the shared
