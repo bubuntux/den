@@ -14,9 +14,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       changed: ${{ steps.changes.outputs.changed }}
-      warnings-before: ${{ steps.before.outputs.warnings }}
-      warnings-after: ${{ steps.after.outputs.warnings }}
-      check-failed: ${{ steps.after.outputs.check-failed }}
       kotlin-lsp-bumped: ${{ steps.kotlin-lsp.outputs.bumped }}
       kotlin-lsp-old: ${{ steps.kotlin-lsp.outputs.old-version }}
       kotlin-lsp-new: ${{ steps.kotlin-lsp.outputs.new-version }}
@@ -60,30 +57,6 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
             echo ':arrow_up: flake.lock or the kotlin-lsp pin has been updated' >> "$GITHUB_STEP_SUMMARY"
           fi
-      - name: Check warnings before update
-        if: steps.changes.outputs.changed == 'true'
-        id: before
-        run: |
-          git worktree add "$RUNNER_TEMP/before" HEAD
-          trap 'git worktree remove --force "$RUNNER_TEMP/before"' EXIT
-          (cd "$RUNNER_TEMP/before" && nix flake check 2> "$GITHUB_WORKSPACE/check-before.log" || true)
-          count=$(grep -ci 'warning:' check-before.log || true)
-          echo "warnings=$count" >> "$GITHUB_OUTPUT"
-          echo "Warnings before update: $count"
-      - name: Check warnings after update
-        if: steps.changes.outputs.changed == 'true'
-        id: after
-        run: |
-          if nix flake check 2> check-after-raw.log; then
-            echo "check-failed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "check-failed=true" >> "$GITHUB_OUTPUT"
-            echo "::warning::nix flake check failed after update"
-          fi
-          grep -iv -e 'has uncommitted changes' -e 'Git tree.*is dirty' check-after-raw.log > check-after.log || true
-          count=$(grep -ci 'warning:' check-after.log || true)
-          echo "warnings=$count" >> "$GITHUB_OUTPUT"
-          echo "Warnings after update: $count (before: ${{ steps.before.outputs.warnings }})"
       - name: Discover configurations
         if: steps.changes.outputs.changed == 'true'
         id: discover
@@ -97,14 +70,86 @@ jobs:
             flake.lock
             modules/features/dev-tools/_kotlin-lsp.nix
             update-output.log
-            check-before.log
-            check-after.log
       - name: Save Nix fetcher cache
         if: always() && steps.nix-fetch-cache.outputs.cache-matched-key != format('nix-fetch-update-{0}', hashFiles('flake.lock'))
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/nix
           key: nix-fetch-update-${{ hashFiles('flake.lock') }}
+  check-before:
+    runs-on: ubuntu-latest
+    needs: update
+    if: needs.update.outputs.changed == 'true'
+    outputs:
+      warnings: ${{ steps.before.outputs.warnings }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: cachix/install-nix-action@v31
+      - uses: cachix/cachix-action@v17
+        with:
+          name: den
+          skipPush: true
+      - name: Restore Nix fetcher cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/nix
+          key: nix-fetch-check-${{ hashFiles('flake.lock') }}
+          restore-keys: |
+            nix-fetch-check-
+            nix-fetch-
+      - name: Check warnings before update
+        id: before
+        run: |
+          nix flake check 2> check-before.log || true
+          count=$(grep -ci 'warning:' check-before.log || true)
+          echo "warnings=$count" >> "$GITHUB_OUTPUT"
+          echo "Warnings before update: $count"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: check-before-log
+          path: check-before.log
+  check-after:
+    runs-on: ubuntu-latest
+    needs: update
+    if: needs.update.outputs.changed == 'true'
+    outputs:
+      warnings: ${{ steps.after.outputs.warnings }}
+      check-failed: ${{ steps.after.outputs.check-failed }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: update-data
+      - uses: cachix/install-nix-action@v31
+      - uses: cachix/cachix-action@v17
+        with:
+          name: den
+          skipPush: true
+      - name: Restore Nix fetcher cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/nix
+          key: nix-fetch-update-${{ hashFiles('flake.lock') }}
+          restore-keys: |
+            nix-fetch-update-
+            nix-fetch-
+      - name: Check warnings after update
+        id: after
+        run: |
+          if nix flake check 2> check-after-raw.log; then
+            echo "check-failed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "check-failed=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::nix flake check failed after update"
+          fi
+          grep -iv -e 'has uncommitted changes' -e 'Git tree.*is dirty' check-after-raw.log > check-after.log || true
+          count=$(grep -ci 'warning:' check-after.log || true)
+          echo "warnings=$count" >> "$GITHUB_OUTPUT"
+          echo "Warnings after update: $count"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: check-after-log
+          path: check-after.log
   build:
     needs: update
     if: needs.update.outputs.changed == 'true'
@@ -161,7 +206,7 @@ jobs:
       CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
   finalize:
     runs-on: ubuntu-latest
-    needs: [update, build, heal, heal-build]
+    needs: [update, check-before, check-after, build, heal, heal-build]
     if: >-
       always() && needs.update.outputs.changed == 'true'
     steps:
@@ -175,6 +220,14 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: update-data
+      - uses: actions/download-artifact@v8
+        with:
+          name: check-before-log
+        continue-on-error: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: check-after-log
+        continue-on-error: true
       - name: Download error logs
         uses: actions/download-artifact@v8
         with:
@@ -210,7 +263,7 @@ jobs:
             fi
           fi
           echo "hash-refreshed=$hash_refreshed" >> "$GITHUB_OUTPUT"
-          if [ "${{ needs.update.outputs.check-failed }}" = "true" ]; then
+          if [ "${{ needs.check-after.outputs.check-failed }}" = "true" ] || [ "${{ needs.check-after.result }}" != "success" ] || [ "${{ needs.check-before.result }}" != "success" ]; then
             echo "action=pr" >> "$GITHUB_OUTPUT"
             echo "reason=check-failure" >> "$GITHUB_OUTPUT"
             echo ':x: `nix flake check` failed after update — creating PR for review' >> "$GITHUB_STEP_SUMMARY"
@@ -219,8 +272,8 @@ jobs:
             echo "reason=build-failure" >> "$GITHUB_OUTPUT"
             echo ':x: Build failures detected — creating PR for review' >> "$GITHUB_STEP_SUMMARY"
           else
-            before=${{ needs.update.outputs.warnings-before }}
-            after=${{ needs.update.outputs.warnings-after }}
+            before=${{ needs.check-before.outputs.warnings }}
+            after=${{ needs.check-after.outputs.warnings }}
             if [ "$after" -gt "$before" ]; then
               echo "action=pr" >> "$GITHUB_OUTPUT"
               echo "reason=new-warnings" >> "$GITHUB_OUTPUT"
@@ -334,12 +387,12 @@ jobs:
               echo '### New warnings'
               echo '`nix flake check` passed but introduced **new warnings**.'
               echo ''
-              echo "#### Before (${{ needs.update.outputs.warnings-before }})"
+              echo "#### Before (${{ needs.check-before.outputs.warnings }})"
               echo '```'
               grep -i 'warning:' check-before.log || echo 'No warnings'
               echo '```'
               echo ''
-              echo "#### After (${{ needs.update.outputs.warnings-after }})"
+              echo "#### After (${{ needs.check-after.outputs.warnings }})"
               echo '```'
               grep -i 'warning:' check-after.log || echo 'No warnings'
               echo '```'
