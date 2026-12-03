@@ -35,6 +35,11 @@
         # Not "none": this file is home-wide and GNOME would lose its titlebar
         # with it. See AGENTS.md, "Choosing a terminal".
         window-decoration = "server";
+
+        # Upstream binds toggle_fullscreen here, swallowing Ctrl+Enter before TUIs see it.
+        keybind = [
+          "ctrl+enter=unbind"
+        ];
       };
     };
   };
