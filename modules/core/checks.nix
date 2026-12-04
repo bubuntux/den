@@ -827,6 +827,28 @@
         in
         lib.concatMap shape entries ++ collisions;
 
+      # `nix flake check` skips `homeConfigurations` because it is not a
+      # standard flake output, leaving standalone homes untested until CI's
+      # discover-configs / homes jobs run. Force each config's activationPackage
+      # drvPath (evaluation-only, no build) and check its system has a CI runner.
+      supportedHomeSystems = [
+        "x86_64-linux"
+        "aarch64-linux"
+        "aarch64-darwin"
+      ];
+
+      homeConfigFailures = lib.concatMap (
+        name:
+        let
+          cfg = self.homeConfigurations.${name};
+          homeSystem = cfg.pkgs.stdenv.hostPlatform.system;
+        in
+        builtins.seq cfg.activationPackage.drvPath (
+          lib.optional (!(lib.elem homeSystem supportedHomeSystems))
+            ''homeConfigurations.${name}: system "${homeSystem}" has no runner in .github/actions/discover-configs''
+        )
+      ) (lib.attrNames self.homeConfigurations);
+
       mkCheck =
         name: found:
         if found == [ ] then
@@ -842,6 +864,7 @@
         terminal-choice = mkCheck "terminal-choice" terminalFailures;
         unit-shape = mkCheck "unit-shape" (lib.concatMap checkShape unitShapes);
         module-keys = mkCheck "module-keys" moduleKeyFailures;
+        home-configs = mkCheck "home-configs" homeConfigFailures;
 
         # ironbar's config is hand-built here and read by nothing else until a
         # session starts, so let ironbar itself parse it. --validate-config

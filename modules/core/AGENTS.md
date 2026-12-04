@@ -15,6 +15,7 @@ outside it. Repo-wide rules are in the root `AGENTS.md`.
 | `terminal-choice` | `den.desktop.terminal` installs one terminal, uninstalls the other, and both bare sessions spawn the command that one states |
 | `unit-shape` | no surprise systemd directives on units this repo configures |
 | `module-keys` | every module declares `key = "den:<class>.<name>"`, and no two share one |
+| `home-configs` | every standalone `homeConfigurations.*` evaluates (`activationPackage.drvPath`) and targets a system with a CI runner in `discover-configs` |
 | `ironbar-config` | the generated ironbar config parses, per ironbar itself |
 | `ghostty-config` | the generated ghostty config parses, per ghostty itself |
 | `media-plumbing` | `den.media.services` really generates what it claims, for every entry |
