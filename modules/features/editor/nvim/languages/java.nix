@@ -48,7 +48,7 @@
 
         lsp.servers.jdtls = {
           enable = true;
-          package = pkgs.jdt-language-server.override { jdk = pkgs.openjdk_headless; };
+          package = pkgs.jdt-language-server;
           config = {
             filetypes = [ "java" ];
             root_markers = [
