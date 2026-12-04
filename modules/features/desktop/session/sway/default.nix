@@ -131,7 +131,11 @@ in
                 }";
               }
             ]
-            ++ startupCommands;
+            ++ startupCommands
+            ++ lib.optional config.services.kanshi.enable {
+              command = "${config.services.kanshi.package}/bin/kanshictl reload";
+              always = true;
+            };
           };
         };
 
