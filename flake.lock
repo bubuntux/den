@@ -3,11 +3,11 @@
     "aws-agent-toolkit": {
       "flake": false,
       "locked": {
-        "lastModified": 1796367453,
-        "narHash": "sha256-OacMklqudD1X+gWjSwJAehZ/38Yoddc5safIUGLM8VQ=",
+        "lastModified": 1796409614,
+        "narHash": "sha256-dTRRv5IsDNGVBcKAELm+AdAeooQrHAgomNn2RICSi/8=",
         "owner": "aws",
         "repo": "agent-toolkit-for-aws",
-        "rev": "52626d8b123185f464eb9db980c035a2cf75b461",
+        "rev": "d1b643bb8e1f60db0161cd3b12cf0a834bfa6bd9",
         "type": "github"
       },
       "original": {
@@ -181,11 +181,11 @@
     "glab-cli": {
       "flake": false,
       "locked": {
-        "lastModified": 1796376792,
-        "narHash": "sha256-PO8B3LSWMkkiYNIl6MgoxOp57m5825SfiwdOL6Ww5GY=",
+        "lastModified": 1796399068,
+        "narHash": "sha256-7oajGfmCXHK4oebUMk3DYQ2AdvrMCz7s+Z3/9oCOMsQ=",
         "owner": "gitlab-org",
         "repo": "cli",
-        "rev": "7806b380f655f87129168edfd000871b736c7253",
+        "rev": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674",
         "type": "gitlab"
       },
       "original": {
