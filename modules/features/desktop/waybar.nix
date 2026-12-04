@@ -212,6 +212,14 @@
           "tray"
         ];
 
+        # Waybar 0.16 enables "location" by default, reading GeoClue2's global
+        # InUse boolean -- which gammastep and automatic-timezoned hold true
+        # permanently, with no per-client ignore.
+        privacy.modules = [
+          { type = "screenshare"; }
+          { type = "audio-in"; }
+        ];
+
         tray = {
           spacing = 5;
         };
