@@ -285,7 +285,7 @@
         # reaches caddy-logs' UnmarshalJSON and fails on the timestamp. Other
         # acquisitions grok the prefixed line and keep it.
         services.crowdsec.hub.collections = [ "crowdsecurity/caddy" ];
-        services.crowdsec.localConfig.acquisitions = [
+        services.crowdsec.settings.acquisitions = [
           {
             source = "journalctl";
             journalctl_filter = [

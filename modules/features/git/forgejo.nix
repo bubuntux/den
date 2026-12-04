@@ -12,7 +12,7 @@
       # routes journald entries to LePresidente/gitea-logs (which filters
       # by program == 'gitea').
       services.crowdsec.hub.collections = [ "LePresidente/gitea" ];
-      services.crowdsec.localConfig.acquisitions = [
+      services.crowdsec.settings.acquisitions = [
         {
           source = "journalctl";
           journalctl_filter = [ "_SYSTEMD_UNIT=forgejo.service" ];

@@ -270,32 +270,11 @@ katara's single AMD APU alone.
 `nvtop -s` emits one JSON shape for every backend, which is what collapses a
 per-vendor script into one — `print_snapshot` (`src/interface.c`) prints the same
 fields out of `dynamic_info` whichever backend filled them. That derivation lives
-in **`self.lib.nvtop`** (`features/system/nvtop.nix`) rather than in the bar file,
-because `bundle-base` also puts it on `$PATH` for interactive use and the two must
-be the same store path — a bare `nvtop` in `home.packages` would be stock
-`nvtopPackages.full`, which is the CUDA build below.
-
-**`nvtopPackages.full` is affordable only by answering `cudatoolkit` with
-nothing:**
-
-```nix
-pkgs.nvtopPackages.full.override { cudatoolkit = null; }
-```
-
-That argument carries no default — only the family booleans do — so `callPackage`
-fills it from `pkgs.cudatoolkit` and it has to be overridden rather than dropped.
-`null` is what stdenv documents for an absent dependency
-(`isSingularDependency`, `pkgs/stdenv/generic/make-derivation.nix`), and it beats
-a `pkgs.emptyDirectory` stub on the one axis that matters here: if nixpkgs ever
-interpolates the argument (`-I${cudatoolkit}/include`), `null` fails loudly where
-an empty directory would quietly produce a flag pointing at nothing.
-
-There is deliberately no `nvidia = true` beside it: `full` is
-`callPackage ./build-nvtop.nix defaultSupport`, and `defaultSupport` already turns
-on every default family — NVIDIA included — on Linux. So `cudatoolkit` is the only
-thing this repo overrides.
-
-**Why this matters:** CUDA is unfree, so without this override the booted-VM session test (no `allowUnfree`) fails to **evaluate** (even with [PR #521327](https://github.com/NixOS/nixpkgs/pull/521327)). **nvtop needs no CUDA at all** — `extract_gpuinfo_nvidia.c` resolves `libnvidia-ml.so.1` via `dlopen` + `dlsym` ([`src/CMakeLists.txt`](https://github.com/Syllo/nvtop/blob/3.3.2/src/CMakeLists.txt#L53)), and `addDriverRunpath` (applied when `nvidia = true`) lets it find `/run/opengl-driver/lib`.
+in **`self.lib.nvtop`** (`features/system/nvtop.nix`, `pkgs.nvtopPackages.full`)
+rather than in the bar file, so `bundle-base` and the bar share one store path.
+In NixOS 26.11+, `nvtopPackages.full` gates `cudaPackages.cuda_nvml_dev` on
+`cudaSupport` (off by default), so it stays free while still resolving
+`libnvidia-ml.so.1` at runtime via `dlopen` + `addDriverRunpath`.
 
 **The NVIDIA path is only testable on `zuko`** (`katara` has no dGPU). If NVML is unreachable, nvtop silently skips the backend, so confirm with `nvtop -s` on `zuko`.
 

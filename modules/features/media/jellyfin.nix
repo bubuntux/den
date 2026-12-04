@@ -78,7 +78,7 @@
       # brute force that stays below caddy-ratelimit wouldn't otherwise
       # trigger anything.
       services.crowdsec.hub.collections = [ "LePresidente/jellyfin" ];
-      services.crowdsec.localConfig.acquisitions = [
+      services.crowdsec.settings.acquisitions = [
         {
           source = "journalctl";
           journalctl_filter = [ "_SYSTEMD_UNIT=jellyfin.service" ];

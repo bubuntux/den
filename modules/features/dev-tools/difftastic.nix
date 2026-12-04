@@ -4,12 +4,12 @@
     programs.difftastic = {
       enable = true;
 
-      # Wire difftastic into git: `diff.external` makes `git diff`/`git show`/
-      # `git log -p` render structurally, and `diffToolMode` also configures
-      # `git difftool`. Use `git diff --no-ext-diff` for plain unified output.
+      # Wire difftastic into git: `mode = "both"` sets `diff.external` (for
+      # `git diff`/`git show`/`git log -p`) and configures `git difftool`. Use
+      # `git diff --no-ext-diff` for plain unified output.
       git = {
         enable = true;
-        diffToolMode = true;
+        mode = "both";
       };
     };
   };

@@ -139,7 +139,7 @@
       # Brute-force detection from Immich's own log stream — auth attempts
       # below the caddy-ratelimit threshold still get caught here.
       services.crowdsec.hub.collections = [ "gauth-fr/immich" ];
-      services.crowdsec.localConfig.acquisitions = [
+      services.crowdsec.settings.acquisitions = [
         {
           source = "journalctl";
           journalctl_filter = [ "_SYSTEMD_UNIT=immich-server.service" ];

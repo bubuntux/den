@@ -81,7 +81,7 @@
           enable = true;
           theme = "Arc-Dark";
           package = pkgs.rofi;
-          extraConfig = {
+          settings = {
             show-icons = true;
           };
         };

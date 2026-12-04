@@ -31,7 +31,7 @@
       # from labels.type for non-syslog inputs, so type must match the
       # crowdsecurity/sshd-logs filter (program in ['sshd', 'sshd-session']).
       services.crowdsec.hub.collections = [ "crowdsecurity/sshd" ];
-      services.crowdsec.localConfig.acquisitions = [
+      services.crowdsec.settings.acquisitions = [
         {
           source = "journalctl";
           journalctl_filter = [ "_SYSTEMD_UNIT=sshd.service" ];

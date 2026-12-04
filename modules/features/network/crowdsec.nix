@@ -7,13 +7,6 @@
       pkgs,
       ...
     }:
-    let
-      # Same default content the upstream module would produce; the tmpfiles
-      # rule below seeds a writable copy from it.
-      consoleSeed =
-        (pkgs.formats.yaml { }).generate "console.yaml"
-          config.services.crowdsec.settings.console.configuration;
-    in
     {
       key = "den:nixos.crowdsec";
       imports = [ self.modules.nixos.sops ];
@@ -31,9 +24,6 @@
       systemd.services.crowdsec.serviceConfig = {
         DynamicUser = lib.mkForce false;
         StateDirectory = "crowdsec";
-        # Upstream sets no ExecReload, so `systemctl reload` exits
-        # NOTIMPLEMENTED; the daemon takes SIGHUP as a config/hub reload.
-        ExecReload = "${pkgs.coreutils}/bin/kill -HUP $MAINPID";
 
         # Steady state is ~290 MB; the weights keep bouncer decisions timely
         # while heavy *arr scans run.
@@ -59,19 +49,10 @@
       '';
 
       # cscli loads the credentials file on every invocation and crashes if it
-      # is missing; empty reads as "no CAPI" with a warning. console.yaml must
-      # be writable (enroll rewrites it) and upstream points it at the store,
-      # so `C` seeds it once and cscli's writes survive a rebuild.
+      # is missing; empty reads as "no CAPI" with a warning.
       systemd.tmpfiles.rules = [
         "f /etc/crowdsec/online_api_credentials.yaml 0640 crowdsec crowdsec - "
-        "C /etc/crowdsec/console.yaml 0640 crowdsec crowdsec - ${consoleSeed}"
       ];
-
-      # Upstream passes the daemon `-c=<store path>`, but raw cscli reads
-      # /etc/crowdsec/config.yaml. Same merged settings, so they cannot drift.
-      environment.etc."crowdsec/config.yaml".source =
-        (pkgs.formats.yaml { }).generate "crowdsec-config.yaml"
-          config.services.crowdsec.settings.general;
 
       # journalctl acquisitions never set Parsed.program, so hub parsers that
       # filter on it sit at a 0% parse rate. Written as a flat environment.etc
@@ -113,33 +94,28 @@
         enable = true;
         autoUpdateService = true;
 
-        # Off upstream, so the LAPI never binds and no bouncer can connect.
-        settings.general.api.server.enable = true;
+        settings.config.api = {
+          client.credentials_path = "/etc/crowdsec/local_api_credentials.yaml";
 
-        # Required once api.server.enable is on, or upstream's setup script
-        # null-derefs it.
-        settings.lapi.credentialsFile = "/etc/crowdsec/local_api_credentials.yaml";
+          server = {
+            enable = true;
 
-        # Written out in full rather than through settings.capi.credentialsFile:
-        # upstream's setup snippet for that option has a stray `]` that makes its
-        # guard always fail, re-running the destructive `capi register` every
-        # boot. crowdsec-online-setup below does it once instead. The whole block
-        # is needed because the upstream mkDefault is replaced, not merged.
-        settings.general.api.server.online_client = {
-          credentials_path = "/etc/crowdsec/online_api_credentials.yaml";
-          sharing = true;
-          pull = {
-            community = true;
-            blocklists = true;
+            # 8080 collides with qbittorrent, 6060 with the Prometheus exporter.
+            # crowdsec-bouncers.nix and reverse-proxy.nix reference this port.
+            listen_uri = "127.0.0.1:6868";
+
+            console_path = "/etc/crowdsec/console.yaml";
+
+            online_client = {
+              credentials_path = "/etc/crowdsec/online_api_credentials.yaml";
+              sharing = true;
+              pull = {
+                community = true;
+                blocklists = true;
+              };
+            };
           };
         };
-
-        # 8080 collides with qbittorrent, 6060 with the Prometheus exporter.
-        # crowdsec-bouncers.nix and reverse-proxy.nix reference this port.
-        settings.general.api.server.listen_uri = "127.0.0.1:6868";
-
-        # Upstream points this at the store, which enroll cannot write.
-        settings.general.api.server.console_path = "/etc/crowdsec/console.yaml";
 
         # Generic only; per-service collections live with the service that
         # produces the logs.

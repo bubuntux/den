@@ -13,12 +13,6 @@
         efi.canTouchEfiVariables = true;
       };
 
-      # Systemd in initrd is required for modern plymouth integration
-      initrd = {
-        systemd.enable = true;
-        verbose = false;
-      };
-
       plymouth = {
         enable = true;
         # bgrt is the default theme that uses the OEM logo (Dell logo in this case)

@@ -13,7 +13,7 @@
         enable = true;
         package = pkgs.unstable.bazarr;
         openFirewall = true;
-        listenPort = port;
+        settings.general.port = port;
       };
 
       den.media.services.bazarr = {
