@@ -68,9 +68,12 @@ in
         settings = commonSettings // {
           log-lines = 20;
           download-buffer-size = 268435456;
-          auto-optimise-store = true;
           trusted-users = users;
           allowed-users = users;
+        };
+        optimise = {
+          automatic = true;
+          dates = [ "weekly" ];
         };
         gc = commonGc;
       };

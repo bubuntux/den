@@ -95,6 +95,9 @@
         # Caddy HTTP/3 (quic-go) asks for ~7.5 MB UDP buffers.
         "net.core.rmem_max" = 7500000;
         "net.core.wmem_max" = 7500000;
+        "net.ipv4.tcp_rmem" = "4096 131072 7500000";
+        "net.ipv4.tcp_wmem" = "4096 16384 7500000";
+        "net.ipv4.tcp_mtu_probing" = 1;
       };
       systemd.settings.Manager.RuntimeWatchdogSec = "60s";
 

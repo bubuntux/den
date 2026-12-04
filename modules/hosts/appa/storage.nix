@@ -56,6 +56,7 @@
       options = [
         "nofail"
         "noatime"
+        "lazytime"
       ];
     };
 
@@ -65,6 +66,7 @@
       options = [
         "nofail"
         "noatime"
+        "lazytime"
       ];
     };
 

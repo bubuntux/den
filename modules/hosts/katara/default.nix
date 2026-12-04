@@ -31,5 +31,10 @@
     # shari stays in GNOME and bbtux in Sway. No defaultSession on purpose --
     # under GDM it wipes that memory every boot (see AGENTS.md).
     den.desktop.loginManager = "gdm";
+
+    boot.kernel.sysctl = {
+      "vm.swappiness" = 100;
+      "vm.page-cluster" = 0;
+    };
   };
 }

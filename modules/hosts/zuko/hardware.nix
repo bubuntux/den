@@ -79,6 +79,11 @@
         { device = "/dev/disk/by-uuid/571a575d-451d-4706-b5fa-c0cf596bff9d"; }
       ];
 
+      boot.kernelParams = [
+        "zswap.enabled=1"
+        "zswap.compressor=zstd"
+      ];
+
       nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
       hardware.cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
       hardware.keyboard.zsa.enable = true;
