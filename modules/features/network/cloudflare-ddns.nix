@@ -18,7 +18,6 @@
 
       services.cloudflare-ddns = {
         enable = true;
-        package = pkgs.unstable.cloudflare-ddns;
 
         # Placeholder to satisfy the module assertion; actual domains come from the sops EnvironmentFile.
         domains = [ "placeholder.invalid" ];

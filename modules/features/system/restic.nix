@@ -28,7 +28,6 @@
     let
       # Repo/credentials shared by all three jobs.
       sharedRepo = {
-        package = pkgs.unstable.restic;
         repository = "rclone:gdrive:restic-appa";
         passwordFile = config.sops.secrets.restic_password.path;
         rcloneConfigFile = config.sops.secrets.rclone_gdrive_conf.path;

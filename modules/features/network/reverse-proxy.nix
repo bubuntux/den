@@ -204,7 +204,7 @@
           #   * mholt/caddy-ratelimit — per-IP rate limits on auth endpoints
           # When bumping any plugin version, set hash to lib.fakeHash,
           # rebuild, and copy the real hash from the error.
-          package = pkgs.unstable.caddy.withPlugins {
+          package = pkgs.caddy.withPlugins {
             plugins = [
               "github.com/caddy-dns/cloudflare@v0.2.4"
               "github.com/hslatman/caddy-crowdsec-bouncer@v0.13.1"
