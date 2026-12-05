@@ -34,7 +34,7 @@
 
       services.immich = {
         enable = true;
-        host = "0.0.0.0";
+        host = "";
         openFirewall = true;
         # Immich refuses to downgrade, so a stable channel frozen on 2.x strands
         # the library there; the 26.05 backport is stalled (nixpkgs#539560). The

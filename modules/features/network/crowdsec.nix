@@ -88,6 +88,21 @@
               }
             ];
           };
+
+          contexts = [
+            {
+              context = {
+                target_uri = [ "evt.Meta.http_path" ];
+                user_agent = [ "evt.Meta.http_user_agent" ];
+                method = [ "evt.Meta.http_verb" ];
+                status = [ "evt.Meta.http_status" ];
+              };
+            }
+          ];
+
+          console.configuration = {
+            share_context = true;
+          };
         };
 
         # Generic only; per-service collections live with the service that
