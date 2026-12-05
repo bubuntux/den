@@ -37,24 +37,19 @@
         autoUpdateService = true;
 
         settings = {
-          config = {
-            # Upstream writes settings.contexts here but leaves console_context_path unset.
-            crowdsec_service.console_context_path = "/etc/crowdsec/contexts/0-nixos-generated.yaml";
+          config.api.server = {
+            # 8080 collides with qbittorrent, 6060 with the Prometheus exporter.
+            # reverse-proxy.nix references this port.
+            listen_uri = "127.0.0.1:6868";
 
-            api.server = {
-              # 8080 collides with qbittorrent, 6060 with the Prometheus exporter.
-              # reverse-proxy.nix references this port.
-              listen_uri = "127.0.0.1:6868";
-
-              online_client = {
-                # Pinned to /etc/crowdsec to keep existing CAPI registration intact
-                # after 26.11 moved data_dir to /var/lib/crowdsec/data.
-                credentials_path = "/etc/crowdsec/online_api_credentials.yaml";
-                sharing = true;
-                pull = {
-                  community = true;
-                  blocklists = true;
-                };
+            online_client = {
+              # Pinned to /etc/crowdsec to keep existing CAPI registration intact
+              # after 26.11 moved data_dir to /var/lib/crowdsec/data.
+              credentials_path = "/etc/crowdsec/online_api_credentials.yaml";
+              sharing = true;
+              pull = {
+                community = true;
+                blocklists = true;
               };
             };
           };
@@ -96,10 +91,12 @@
 
           contexts = [
             {
-              target_uri = [ "evt.Meta.http_path" ];
-              user_agent = [ "evt.Meta.http_user_agent" ];
-              method = [ "evt.Meta.http_verb" ];
-              status = [ "evt.Meta.http_status" ];
+              context = {
+                target_uri = [ "evt.Meta.http_path" ];
+                user_agent = [ "evt.Meta.http_user_agent" ];
+                method = [ "evt.Meta.http_verb" ];
+                status = [ "evt.Meta.http_status" ];
+              };
             }
           ];
 
