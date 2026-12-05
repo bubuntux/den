@@ -18,13 +18,7 @@
         sopsFile = "${self}/secrets/appa.yaml";
       };
 
-      # Upstream combines DynamicUser with a static User= and PrivateUsers,
-      # which splits ownership of the state dir between a transient uid and
-      # 993: pre-start fails EACCES and the service loops on Restart=.
       systemd.services.crowdsec.serviceConfig = {
-        DynamicUser = lib.mkForce false;
-        StateDirectory = "crowdsec";
-
         # Steady state is ~290 MB; the weights keep bouncer decisions timely
         # while heavy *arr scans run.
         MemoryHigh = "4%";
@@ -33,80 +27,24 @@
         IOWeight = 125;
       };
 
-      # `+` runs just this step as root: the unit's DynamicUser cannot manage
-      # system units, so the reload ended 4/NOPERMISSION.
+      # Upstream uses a relative `systemctl` path here.
       systemd.services.crowdsec-update-hub.serviceConfig.ExecStartPost = lib.mkForce [
         "+${pkgs.systemd}/bin/systemctl reload crowdsec.service"
       ];
-
-      # systemd's DynamicUser migration leaves a symlink into /var/lib/private
-      # (700 root:root), which blocks interactive cscli. Idempotent.
-      system.activationScripts.crowdsec-unwrap-statedir = ''
-        if [ -L /var/lib/crowdsec ] && [ -d /var/lib/private/crowdsec ]; then
-          rm /var/lib/crowdsec
-          mv /var/lib/private/crowdsec /var/lib/crowdsec
-        fi
-      '';
-
-      # cscli loads the credentials file on every invocation and crashes if it
-      # is missing; empty reads as "no CAPI" with a warning.
-      systemd.tmpfiles.rules = [
-        "f /etc/crowdsec/online_api_credentials.yaml 0640 crowdsec crowdsec - "
-      ];
-
-      # journalctl acquisitions never set Parsed.program, so hub parsers that
-      # filter on it sit at a 0% parse rate. Written as a flat environment.etc
-      # file because localConfig renders hash-named files that are never
-      # collected, leaving "multiple parsers named X" after a few rebuilds.
-      environment.etc."crowdsec/parsers/s00-raw/journald-program.yaml".source =
-        (pkgs.formats.yaml { }).generate "journald-program.yaml"
-          {
-            onsuccess = "next_stage";
-            name = "den/journald-program";
-            description = "Set Parsed.program from Labels.type for journalctl sources";
-            filter = "evt.Line.Module == 'journalctl'";
-            statics = [
-              {
-                meta = "program";
-                expression = "evt.Line.Labels.type";
-              }
-            ];
-          };
-
-      # So a misconfigured app cannot get the LAN banned. CIDRs from
-      # self.lib.lan; environment.etc for the same reason as above.
-      environment.etc."crowdsec/parsers/s02-enrich/lan-whitelist.yaml".source =
-        (pkgs.formats.yaml { }).generate "lan-whitelist.yaml"
-          {
-            name = "den/lan-whitelist";
-            description = "Trust local networks";
-            whitelist = {
-              reason = "trusted LAN ranges";
-              ip = [
-                "127.0.0.1"
-                "::1"
-              ];
-              cidr = self.lib.lan.ipv4 ++ self.lib.lan.ipv6;
-            };
-          };
 
       services.crowdsec = {
         enable = true;
         autoUpdateService = true;
 
-        settings.config.api = {
-          client.credentials_path = "/etc/crowdsec/local_api_credentials.yaml";
-
-          server = {
-            enable = true;
-
+        settings = {
+          config.api.server = {
             # 8080 collides with qbittorrent, 6060 with the Prometheus exporter.
-            # crowdsec-bouncers.nix and reverse-proxy.nix reference this port.
+            # reverse-proxy.nix references this port.
             listen_uri = "127.0.0.1:6868";
 
-            console_path = "/etc/crowdsec/console.yaml";
-
             online_client = {
+              # Pinned to /etc/crowdsec to keep existing CAPI registration intact
+              # after 26.11 moved data_dir to /var/lib/crowdsec/data.
               credentials_path = "/etc/crowdsec/online_api_credentials.yaml";
               sharing = true;
               pull = {
@@ -114,6 +52,41 @@
                 blocklists = true;
               };
             };
+          };
+
+          parsers = {
+            # journalctl acquisitions never set Parsed.program, so hub parsers
+            # that filter on it sit at a 0% parse rate.
+            s00Raw = [
+              {
+                onsuccess = "next_stage";
+                name = "den/journald-program";
+                description = "Set Parsed.program from Labels.type for journalctl sources";
+                filter = "evt.Line.Module == 'journalctl'";
+                statics = [
+                  {
+                    meta = "program";
+                    expression = "evt.Line.Labels.type";
+                  }
+                ];
+              }
+            ];
+
+            # So a misconfigured app cannot get the LAN banned.
+            s02Enrich = [
+              {
+                name = "den/lan-whitelist";
+                description = "Trust local networks";
+                whitelist = {
+                  reason = "trusted LAN ranges";
+                  ip = [
+                    "127.0.0.1"
+                    "::1"
+                  ];
+                  cidr = self.lib.lan.ipv4 ++ self.lib.lan.ipv6;
+                };
+              }
+            ];
           };
         };
 
@@ -126,15 +99,13 @@
           "crowdsecurity/http-dos"
           "crowdsecurity/whitelist-good-actors"
         ];
-
       };
 
-      # Both steps are gated on local markers and must stay that way: `capi
-      # register` is destructive (fresh credentials orphan the machine on
-      # api.crowdsec.net), and `console enroll` POSTs a request a human then
-      # validates in the webapp.
+      # Upstream's settings.console.enrollKeyFile runs `cscli console enroll`
+      # unconditionally on every boot; keep it gated on a local marker so
+      # restarts don't spam pending requests on app.crowdsec.net.
       systemd.services.crowdsec-online-setup = {
-        description = "Register agent with the CrowdSec Central API + Console";
+        description = "Enroll agent with the CrowdSec Console";
         after = [
           "crowdsec.service"
           "network-online.target"
@@ -147,24 +118,13 @@
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
+          User = config.services.crowdsec.user;
+          Group = config.services.crowdsec.group;
+          LoadCredential = "console-key:${config.sops.secrets.crowdsec_console_key.path}";
         };
         path = [ config.services.crowdsec.package ];
         script = ''
-          creds=/etc/crowdsec/online_api_credentials.yaml
-          did_register=0
-          if [ ! -s "$creds" ] || ! grep -q '^password:' "$creds"; then
-            echo "registering with the Central API..."
-            cscli capi register --file "$creds"
-            did_register=1
-          fi
-
-          if [ "$did_register" = 1 ]; then
-            # The agent loaded the (empty) creds file at startup; force it
-            # to re-read so the freshly-written CAPI credentials take effect.
-            systemctl reload crowdsec.service || systemctl restart crowdsec.service
-          fi
-
-          key=$(cat ${config.sops.secrets.crowdsec_console_key.path})
+          key=$(cat "$CREDENTIALS_DIRECTORY/console-key")
           if [ -z "$key" ]; then
             echo "no console key configured; skipping Console enrollment"
             exit 0
@@ -183,14 +143,6 @@
 
       # /etc is ephemeral in the VM, so the enrolled marker never survives and
       # every run would leave a pending request on app.crowdsec.net.
-      virtualisation.vmVariant.systemd.services.crowdsec-online-setup.script = lib.mkForce ''
-        creds=/etc/crowdsec/online_api_credentials.yaml
-        if [ ! -s "$creds" ] || ! grep -q '^password:' "$creds"; then
-          echo "registering with the Central API..."
-          cscli capi register --file "$creds"
-          systemctl reload crowdsec.service || systemctl restart crowdsec.service
-        fi
-        echo "VM build: skipping Console enrollment"
-      '';
+      virtualisation.vmVariant.systemd.services.crowdsec-online-setup.enable = false;
     };
 }
