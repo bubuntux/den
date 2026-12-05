@@ -81,6 +81,7 @@
       boot.kernelParams = lib.mkForce [
         "boot.shell_on_fail"
         "reboot=efi,cold"
+        "systemd.gpt_auto=0"
         # Load HuC firmware on Gemini Lake (required for Intel Low-Power encoding).
         "i915.enable_guc=2"
       ];
