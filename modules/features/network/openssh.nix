@@ -27,15 +27,15 @@
         ip6 saddr { ${lib.concatStringsSep ", " self.lib.lan.ipv6} } tcp dport 22 accept
       '';
 
-      # SSH brute-force / scan detection. The s00-raw parser sets program
-      # from labels.type for non-syslog inputs, so type must match the
-      # crowdsecurity/sshd-logs filter (program in ['sshd', 'sshd-session']).
+      # SSH brute-force / scan detection. `labels.type = "syslog"` lets
+      # crowdsecurity/syslog-logs strip the journald prefix into Parsed.program
+      # (`sshd-session`) and Parsed.message.
       services.crowdsec.hub.collections = [ "crowdsecurity/sshd" ];
       services.crowdsec.settings.acquisitions = [
         {
           source = "journalctl";
           journalctl_filter = [ "_SYSTEMD_UNIT=sshd.service" ];
-          labels.type = "sshd";
+          labels.type = "syslog";
         }
       ];
 

@@ -82,7 +82,7 @@
         {
           source = "journalctl";
           journalctl_filter = [ "_SYSTEMD_UNIT=jellyfin.service" ];
-          labels.type = "jellyfin";
+          labels.type = "syslog";
         }
       ];
 

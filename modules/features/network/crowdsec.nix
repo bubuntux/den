@@ -55,23 +55,6 @@
           };
 
           parsers = {
-            # journalctl acquisitions never set Parsed.program, so hub parsers
-            # that filter on it sit at a 0% parse rate.
-            s00Raw = [
-              {
-                onsuccess = "next_stage";
-                name = "den/journald-program";
-                description = "Set Parsed.program from Labels.type for journalctl sources";
-                filter = "evt.Line.Module == 'journalctl'";
-                statics = [
-                  {
-                    meta = "program";
-                    expression = "evt.Line.Labels.type";
-                  }
-                ];
-              }
-            ];
-
             # So a misconfigured app cannot get the LAN banned.
             s02Enrich = [
               {

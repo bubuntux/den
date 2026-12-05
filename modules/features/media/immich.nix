@@ -143,7 +143,7 @@
         {
           source = "journalctl";
           journalctl_filter = [ "_SYSTEMD_UNIT=immich-server.service" ];
-          labels.type = "immich";
+          labels.type = "syslog";
         }
       ];
 
