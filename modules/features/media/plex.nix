@@ -1,6 +1,6 @@
 {
   flake.modules.nixos.plex =
-    { pkgs, ... }:
+    { lib, pkgs, ... }:
     # Upstream services.plex module has no port option; 32400 is the Plex
     # Media Server's hard-coded web port.
     let
@@ -41,6 +41,9 @@
       # for the largest process system-wide. CPUWeight=150 keeps streams
       # smooth under contention.
       systemd.services.plex.serviceConfig = {
+        # Upstream nixpkgs sets SIGQUIT, which core-dumps Plex and leaves
+        # Plex Script Host children hanging 90s until SIGKILL on stop.
+        KillSignal = lib.mkForce "SIGTERM";
         MemoryHigh = "6%";
         MemoryMax = "12%";
         CPUWeight = 150;
