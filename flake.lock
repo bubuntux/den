@@ -3,11 +3,11 @@
     "aws-agent-toolkit": {
       "flake": false,
       "locked": {
-        "lastModified": 1796505700,
-        "narHash": "sha256-V/nPpeUvAu4uhnKCji8sKBu2urVw73BqMKBdkp5cYUQ=",
+        "lastModified": 1796585808,
+        "narHash": "sha256-5+LwS4Yc0u0OArTtUtoZ/b3fowCbhAzFkbYVim/u5o0=",
         "owner": "aws",
         "repo": "agent-toolkit-for-aws",
-        "rev": "903433d67cc4eeab334355620373f33a0c162dd4",
+        "rev": "1226c1007a5472c8434c8ddebcbbc21cc0980e49",
         "type": "github"
       },
       "original": {
@@ -277,11 +277,11 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1796139414,
-        "narHash": "sha256-StunNPOxevK93m78TUXd9/29ICxojoQiyM+wOK4g+wo=",
+        "lastModified": 1796585350,
+        "narHash": "sha256-Dk0+iKrFuEIWe8OwbFun2M5pZ5+ddsqcqAa0bO6/alk=",
         "owner": "nixos",
         "repo": "nixos-hardware",
-        "rev": "274a526859231d19c0de183ffb3b97857461b6c8",
+        "rev": "14eac95b1e36fede3d2c7e4f4c659b2ceb5307c1",
         "type": "github"
       },
       "original": {
