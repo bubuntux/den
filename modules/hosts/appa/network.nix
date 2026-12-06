@@ -12,7 +12,8 @@
     networking.interfaces.eno1.ipv6.addresses = [
       {
         address = "fdf9:ef45:81dc:2200::a";
-        prefixLength = 64;
+        # /128 avoids a kernel /64 route that collides with dhcpcd's RA route.
+        prefixLength = 128;
       }
     ];
 
