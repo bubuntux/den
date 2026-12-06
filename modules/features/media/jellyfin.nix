@@ -59,6 +59,7 @@
       den.media.services.jellyfin = {
         inherit port;
         extraVmPorts = [ httpsPort ];
+        umask = "0002";
         # 4K VA-API transcodes pin ~700 MB of unevictable GEM/shmem buffers on
         # top of Jellyfin's own heap; MemoryHigh must sit comfortably above both
         # or the cgroup livelocks in reclaim. CPUWeight=150 beats bulk work.
