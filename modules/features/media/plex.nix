@@ -41,9 +41,11 @@
       # for the largest process system-wide. CPUWeight=150 keeps streams
       # smooth under contention.
       systemd.services.plex.serviceConfig = {
-        # Upstream nixpkgs sets SIGQUIT, which core-dumps Plex and leaves
-        # Plex Script Host children hanging 90s until SIGKILL on stop.
+        # Upstream nixpkgs sets SIGQUIT (core-dumps Plex); SIGTERM lets
+        # PlexMediaServer exit cleanly and KillMode=mixed immediately SIGKILLs
+        # orphaned Plex Script Host children instead of hanging 90s.
         KillSignal = lib.mkForce "SIGTERM";
+        KillMode = "mixed";
         MemoryHigh = "6%";
         MemoryMax = "12%";
         CPUWeight = 150;
