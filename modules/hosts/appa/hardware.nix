@@ -84,8 +84,6 @@
         "systemd.gpt_auto=0"
         # Load HuC firmware on Gemini Lake (required for Intel Low-Power encoding).
         "i915.enable_guc=2"
-        # Quarantine failing DIMM pages at early boot until the bad stick is replaced.
-        "memtest=17"
       ];
       boot.consoleLogLevel = lib.mkForce 3;
     };
