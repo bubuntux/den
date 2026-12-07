@@ -3,11 +3,11 @@
     "aws-agent-toolkit": {
       "flake": false,
       "locked": {
-        "lastModified": 1796623704,
-        "narHash": "sha256-h94XFfoWUONNRuE9vnysKrY2YQVSN3tQJ8pP4IwXrnE=",
+        "lastModified": 1796640198,
+        "narHash": "sha256-iOOHj/sl6EryB0vP+nBrZCVuPpnvd5wLSfvIv042qYk=",
         "owner": "aws",
         "repo": "agent-toolkit-for-aws",
-        "rev": "d76a7e05f0b812da7e62bffacbf14040d2ced502",
+        "rev": "9a696ebc2680952def684e693bde7ffb6f92a54a",
         "type": "github"
       },
       "original": {
@@ -181,11 +181,11 @@
     "glab-cli": {
       "flake": false,
       "locked": {
-        "lastModified": 1796636237,
-        "narHash": "sha256-MsGpSRP7K5yupdoNhky+OFiUsx+UmP9jPQhCAfqH3G8=",
+        "lastModified": 1796646829,
+        "narHash": "sha256-vnFtwbTfdz7tH4fiutU9AXcqo5PLAYLPYhoJld9jMPg=",
         "owner": "gitlab-org",
         "repo": "cli",
-        "rev": "27b57e1ae519637c39de3b703b76d2d84a91ed40",
+        "rev": "165212bab22a7a9ebda4c9674c452698ed0e67ca",
         "type": "gitlab"
       },
       "original": {
@@ -308,11 +308,11 @@
     },
     "nixpkgs-unstable": {
       "locked": {
-        "lastModified": 1796122893,
-        "narHash": "sha256-uQzpsz0bX2OFFM/SyUbvl4N3J5nL1sd1f97MCLuWV3M=",
-        "rev": "0239e8531fa85b5e6c75eb4bac462c20a9aae230",
+        "lastModified": 1796307004,
+        "narHash": "sha256-wy405DRaPEGhNwaBtRLZQCSsyqvfelMXIAlUyd0pJ8w=",
+        "rev": "9166c1c574e359658c018c4a8a852ded7e553a18",
         "type": "tarball",
-        "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1133931.0239e8531fa8/nixexprs.tar.zst"
+        "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1135301.9166c1c574e3/nixexprs.tar.zst"
       },
       "original": {
         "type": "tarball",
