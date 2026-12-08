@@ -86,11 +86,11 @@
           "pm.max_requests" = 500;
           "catch_workers_output" = true;
         };
-        phpOptions = ''
-          ; Defense-in-depth (blocks CVE-2026-126714 upload-progress vector; FreshRSS doesn't use it).
-          session.upload_progress.enabled = Off
-          expose_php = Off
-        '';
+        # Defense-in-depth (blocks CVE-2026-126714 upload-progress vector; FreshRSS doesn't use it).
+        phpOptions = {
+          "session.upload_progress.enabled" = false;
+          "expose_php" = false;
+        };
       };
 
       systemd.services."phpfpm-${config.services.freshrss.pool}".serviceConfig = resources;
