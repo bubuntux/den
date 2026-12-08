@@ -25,7 +25,7 @@
     };
     gws = {
       url = "github:googleworkspace/cli";
-      inputs.nixpkgs.follows = "nixpkgs";
+      flake = false;
     };
     home-manager = {
       url = "github:nix-community/home-manager/release-26.11";

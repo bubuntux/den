@@ -1,7 +1,9 @@
 { inputs, ... }:
 {
-  flake-file.inputs.gws.url = "github:googleworkspace/cli";
-  flake-file.inputs.gws.inputs.nixpkgs.follows = "nixpkgs";
+  flake-file.inputs.gws = {
+    url = "github:googleworkspace/cli";
+    flake = false;
+  };
 
   flake.modules.homeManager.gws =
     { pkgs, lib, ... }:
@@ -54,9 +56,7 @@
     in
     {
       key = "den:homeManager.gws";
-      home.packages = [
-        inputs.gws.packages.${pkgs.stdenv.hostPlatform.system}.default
-      ];
+      home.packages = [ pkgs.gws ];
 
       # An upstream rename would otherwise silently drop the skill.
       programs.claude-code.skills = lib.warnIf (
