@@ -24,8 +24,17 @@
       # symlink inside the container.
       socksPort = 1080;
       socksHost = config.vpnNamespaces.wg-tvh.namespaceAddress;
+      # TVheadend pipe:// muxes read MPEG-TS on stdout; streamlink's ffmpegmux
+      # defaults to matroska for DASH streams, which tvheadend drops as no input.
+      streamlinkArgs = "--stdout --ffmpeg-fout mpegts --default-stream 720p,480p,best";
+      streamlinkDirect = pkgs.writeShellScriptBin "streamlink" ''
+        exec ${pkgs.streamlink}/bin/streamlink \
+          ${streamlinkArgs} \
+          "$@"
+      '';
       streamlinkVpn = pkgs.writeShellScriptBin "streamlink-vpn" ''
         exec ${pkgs.streamlink}/bin/streamlink \
+          ${streamlinkArgs} \
           --http-proxy socks5h://${socksHost}:${toString socksPort} \
           "$@"
       '';
@@ -125,7 +134,7 @@
           "/mnt/media/recordings:/recordings"
           # The streamlink closure; the wrappers are bound as files below.
           "/nix/store:/nix/store:ro"
-          "${pkgs.streamlink}/bin/streamlink:/etc/tvheadend/streamlink:ro"
+          "${streamlinkDirect}/bin/streamlink:/etc/tvheadend/streamlink:ro"
           "${streamlinkVpn}/bin/streamlink-vpn:/etc/tvheadend/streamlink-vpn:ro"
           # /usr/local/bin/ is on the LSIO image's PATH so tvheadend's
           # grabber discovery picks this up alongside the bundled tv_grab_*
