@@ -145,8 +145,7 @@
             fi
           '';
 
-          # awscli2 and glab are provided by the aws/glab feature modules (which
-          # also wire up their Claude Code skills).
+          # awscli2 is provided by the aws module; glab also wires up its Claude Code skills.
           home.packages = with pkgs; [
             # Static binary; nixpkgs' buildFHSEnv wrapper invokes bwrap (only for
             # rovodev), which fails under restricted userns.

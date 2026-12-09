@@ -1,26 +1,26 @@
-{ inputs, ... }:
+{ ... }:
 {
-  # Source-only input pinning the GitLab CLI repo, used to read its bundled
-  # agent skills at eval time (IFD-free; reading pkgs.glab.src would force a
-  # build during evaluation). The binary itself comes from nixpkgs below.
-  flake-file.inputs.glab-cli = {
-    url = "gitlab:gitlab-org/cli";
-    flake = false;
-  };
-
   flake.modules.homeManager.glab =
     { pkgs, lib, ... }:
+    let
+      skillNames = [
+        "glab"
+        "glab-stack"
+      ];
+
+      skillsDir = pkgs.runCommand "glab-skills" { } ''
+        # glab fails to start when ~/.config/glab-cli is not writable
+        export XDG_CONFIG_HOME="$TMPDIR/config"
+        mkdir -p "$out"
+        ${lib.concatMapStringsSep "\n" (
+          name: "${lib.getExe pkgs.glab} skills install ${lib.escapeShellArg name} --path \"$out\""
+        ) skillNames}
+      '';
+    in
     {
       key = "den:homeManager.glab";
       home.packages = [ pkgs.glab ];
 
-      # glab ships agent skills in-repo (glab, glab-stack). Map each into
-      # Claude Code, mirroring the gws pattern.
-      programs.claude-code.skills =
-        let
-          skillsDir = inputs.glab-cli + "/internal/commands/skills/bundled/assets";
-          dirs = lib.filterAttrs (_: type: type == "directory") (builtins.readDir skillsDir);
-        in
-        builtins.mapAttrs (name: _: skillsDir + "/${name}") dirs;
+      programs.claude-code.skills = lib.genAttrs skillNames (name: "${skillsDir}/${name}");
     };
 }

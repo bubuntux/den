@@ -393,6 +393,7 @@
             critical = 15;
           };
           format = "{icon}";
+          format-discharging = "{icon} {capacity}%";
           format-time = "{H}h {M}m";
           format-charging = "";
           format-plugged = "";
