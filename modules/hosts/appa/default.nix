@@ -108,10 +108,10 @@
       services.geoclue2.enable = lib.mkForce false;
 
       services.postgresql.settings = {
-        shared_buffers = "768MB";
-        effective_cache_size = "2GB";
+        shared_buffers = "1536MB";
+        effective_cache_size = "6GB";
         work_mem = "16MB";
-        maintenance_work_mem = "128MB";
+        maintenance_work_mem = "256MB";
         wal_buffers = "16MB";
         checkpoint_completion_target = 0.9;
         random_page_cost = 1.1;

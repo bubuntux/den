@@ -4,7 +4,7 @@ The 4-core J5040 NAS. Repo-wide rules are in the root `AGENTS.md`.
 
 ## Resource caps on appa
 
-appa is a 4-core J5040 with 8 GB, and the services on it will happily starve one
+appa is a 4-core J5040 with 16 GB, and the services on it will happily starve one
 another: a bulk immich ingest, a qbittorrent recheck and an \*arr library scan can
 pin all four cores between them, at which point the kernel cannot flush its
 journal and sshd stops answering even though nothing has OOM'd. Every service
