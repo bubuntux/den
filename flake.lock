@@ -222,11 +222,11 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1796585350,
-        "narHash": "sha256-Dk0+iKrFuEIWe8OwbFun2M5pZ5+ddsqcqAa0bO6/alk=",
+        "lastModified": 1796859093,
+        "narHash": "sha256-51FTui4/k5GFl9Zg+sKkLd/wzJeqkpzS8jzzxhT1dms=",
         "owner": "nixos",
         "repo": "nixos-hardware",
-        "rev": "14eac95b1e36fede3d2c7e4f4c659b2ceb5307c1",
+        "rev": "1a1580fdca23cb28a98e75784529a189542ab01e",
         "type": "github"
       },
       "original": {
@@ -437,11 +437,11 @@
     },
     "vpn-confinement": {
       "locked": {
-        "lastModified": 1796854034,
-        "narHash": "sha256-KmLQ9Bz1hlJWmisrMHxAsQM9lpDhBxlttokf3+7iETg=",
+        "lastModified": 1796859621,
+        "narHash": "sha256-dWoLXRTRMr7qaKE5wK+sHVZRA8r8BK0rVP6tJAQeu1I=",
         "owner": "Maroka-chan",
         "repo": "VPN-Confinement",
-        "rev": "be42e05672006a54742ff5f778b8c654ac654093",
+        "rev": "9c8927688edfd45cc5edfca053e78a5342eca67f",
         "type": "github"
       },
       "original": {
