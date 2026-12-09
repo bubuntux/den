@@ -7,8 +7,9 @@
     # 9981; binary HTSP on 9982 is unused (no Kodi clients on this LAN).
     let
       port = 9981;
-      uid = 989;
-      gid = 989;
+      # Clear of nixpkgs' 1-399 static table and the 999-downward dynamic range.
+      uid = 500;
+      gid = 500;
 
       # Pipe-mux wrappers, picked per mux in the tvheadend UI:
       #

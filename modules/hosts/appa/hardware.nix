@@ -41,7 +41,7 @@
       hardware.enableRedistributableFirmware = true;
 
       # /dev/dvb adapter nodes default to root:root 0600, which keeps the
-      # tvheadend container (running as PUID/PGID 989) from opening the
+      # tvheadend container (running as PUID/PGID 500) from opening the
       # tuner even with --device passthrough. GROUP=video matches the
       # supplementary group the container picks up via --group-add.
       services.udev.extraRules = ''
