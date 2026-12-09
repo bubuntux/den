@@ -32,7 +32,7 @@
         reverse-proxy
         sonarr
         syncthing
-        # tvheadend
+        tvheadend
       ];
 
       services.reverse-proxy.enable = true;
@@ -62,7 +62,7 @@
         in
         {
           wg.allowedIngress = lanAccess;
-          # wg-tvh.allowedIngress = lanAccess;
+          wg-tvh.allowedIngress = lanAccess;
         };
     };
 }

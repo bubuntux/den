@@ -29,15 +29,7 @@
         "kvm-intel"
       ];
 
-      # em28xx corrupts kernel memory and hangs the box (oopses 2026-08-09 and
-      # 2026-10-02); the Hauppauge sticks stay plugged in but unbound.
-      boot.blacklistedKernelModules = [
-        "em28xx"
-        "em28xx_dvb"
-        "em28xx_rc"
-        "em28xx_v4l"
-        "em28xx_alsa"
-      ];
+      boot.blacklistedKernelModules = [ ];
       boot.extraModulePackages = [ ];
 
       # Slab corruption plus silent freezes across kernels points at the DIMM.
