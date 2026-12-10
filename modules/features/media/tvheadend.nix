@@ -219,6 +219,11 @@
           StandardOutput = "socket";
           StandardError = "journal";
           DynamicUser = true;
+          # streamlink exits 1 on EPIPE when tvheadend stops a mux.
+          SuccessExitStatus = [
+            1
+            "SIGPIPE"
+          ];
           MemoryHigh = "256M";
           MemoryMax = "512M";
         };
