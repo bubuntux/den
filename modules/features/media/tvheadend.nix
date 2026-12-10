@@ -164,26 +164,30 @@
 
           url=${url}
 
-          if ! out=$(${pkgs.curl}/bin/curl -fsSL --max-time 30 "$url" \
-                     | ${pkgs.gzip}/bin/gunzip); then
+          tmp=$(${pkgs.coreutils}/bin/mktemp)
+          trap '${pkgs.coreutils}/bin/rm -f "$tmp"' EXIT
+
+          # epgshare01 MX1 starts with a UTF-8 BOM.
+          if ! ${pkgs.curl}/bin/curl -fsSL --max-time 30 "$url" \
+               | ${pkgs.gzip}/bin/gunzip \
+               | ${pkgs.gnused}/bin/sed '1s/^\xef\xbb\xbf//' > "$tmp"; then
             echo "${name}: fetch or gunzip of $url failed" >&2
             exit 1
           fi
 
-          # epgshare01 MX1 starts with a UTF-8 BOM.
-          out="''${out#$'\xef\xbb\xbf'}"
+          header=$(${pkgs.coreutils}/bin/head -c 512 "$tmp")
 
-          if [[ "$out" != '<?xml'* ]]; then
+          if [[ "$header" != '<?xml'* ]]; then
             echo "${name}: response is not XML (upstream change?)" >&2
             exit 1
           fi
 
-          if [[ "$out" != *'<tv '* ]]; then
+          if [[ "$header" != *'<tv '* ]]; then
             echo "${name}: XML doesn't look like XMLTV (no <tv> root)" >&2
             exit 1
           fi
 
-          printf '%s' "$out"
+          ${pkgs.coreutils}/bin/cat "$tmp"
         '';
       tvGrabAtresplayer = mkEpgGrabber {
         name = "tv_grab_es_atresplayer";
