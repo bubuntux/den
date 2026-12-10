@@ -3,10 +3,11 @@
   flake.modules.nixos.tvheadend =
     { config, pkgs, ... }:
     # Dropped from nixpkgs in PR #336395 for want of a maintainer, so this runs
-    # the linuxserver image -- the only container on appa. Web/HTSP-HTTP on
-    # 9981; binary HTSP on 9982 is unused (no Kodi clients on this LAN).
+    # the linuxserver image -- the only container on appa. HTTP on 9981;
+    # HTSP on 9982 (loopback-only, for the local Jellyfin TVHeadend plugin).
     let
       port = 9981;
+      htspPort = 9982;
       # Clear of nixpkgs' 1-399 static table and the 999-downward dynamic range.
       uid = 500;
       gid = 500;
@@ -167,10 +168,11 @@
           # scripts in /usr/bin/.
           "${tvGrabAtresplayer}/bin/tv_grab_es_atresplayer:/usr/local/bin/tv_grab_es_atresplayer:ro"
         ];
-        # Bind the web port to loopback only; LAN access flows through caddy.
-        # HTSP (9982) is intentionally not exposed -- no native HTSP clients
-        # on this network, and the jellyfin plugin uses the HTTP API on 9981.
-        ports = [ "127.0.0.1:${toString port}:${toString port}" ];
+        # Loopback only: LAN web access flows through caddy; HTSP is for local Jellyfin.
+        ports = [
+          "127.0.0.1:${toString port}:${toString port}"
+          "127.0.0.1:${toString htspPort}:${toString htspPort}"
+        ];
         devices = [ "/dev/dvb:/dev/dvb" ];
         extraOptions = [
           "--group-add=${toString config.users.groups.video.gid}"
