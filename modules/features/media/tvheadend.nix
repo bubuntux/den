@@ -24,7 +24,7 @@
       streamlinkSocket = "${streamlinkSocketDir}/streamlink.sock";
       # TVheadend pipe:// muxes read MPEG-TS on stdout; streamlink's ffmpegmux
       # defaults to matroska for DASH streams, which tvheadend drops as no input.
-      streamlinkArgs = "--stdout --ffmpeg-fout mpegts --default-stream 720p,480p,best";
+      streamlinkArgs = "--stdout --ffmpeg-fout mpegts --ffmpeg-no-validation --dash-manifest-reload-attempts 5 --default-stream 720p,480p,best";
       streamlinkDirect = pkgs.writeShellScriptBin "streamlink" ''
         exec ${pkgs.streamlink}/bin/streamlink \
           ${streamlinkArgs} \
