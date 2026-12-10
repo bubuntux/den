@@ -205,6 +205,14 @@
           vpnNamespace = "wg-tvh";
         };
 
+        # DynamicUser sets no HOME (and enables PrivateTmp); streamlink calls
+        # Path.home() at import time unless XDG_CACHE_HOME / HOME are set.
+        environment = {
+          HOME = "/tmp";
+          XDG_CACHE_HOME = "/tmp/.cache";
+          XDG_CONFIG_HOME = "/tmp/.config";
+        };
+
         serviceConfig = {
           ExecStart = streamlinkVpnServer;
           StandardInput = "socket";
