@@ -62,7 +62,8 @@
         in
         {
           wg.allowedIngress = lanAccess;
-          wg-tvh.allowedIngress = lanAccess;
+          tvh-es.allowedIngress = lanAccess;
+          tvh-mx.allowedIngress = lanAccess;
         };
     };
 }

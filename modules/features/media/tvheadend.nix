@@ -14,43 +14,21 @@
 
       # Pipe-mux wrappers, picked per mux in the tvheadend UI:
       #
-      #   pipe:///etc/tvheadend/streamlink-vpn ...   -> via the wg-tvh exit
+      #   pipe:///etc/tvheadend/streamlink-es  ...   -> via the tvh-es exit (Spain)
+      #   pipe:///etc/tvheadend/streamlink-mx  ...   -> via the tvh-mx exit (Mexico)
       #   pipe:///etc/tvheadend/streamlink     ...   -> direct
       #
       # Installed on the host and bind-mounted rather than pip-installed in the
       # container, which would need network at start and pin nothing. Bound as
       # individual files because environment.etc leaves a dangling /etc/static
       # symlink inside the container.
-      streamlinkSocketDir = "/run/streamlink-vpn";
-      streamlinkSocket = "${streamlinkSocketDir}/streamlink.sock";
       # TVheadend pipe:// muxes read MPEG-TS on stdout; streamlink's ffmpegmux
       # defaults to matroska for DASH streams, which tvheadend drops as no input.
-      streamlinkArgs = "--stdout --ffmpeg-fout mpegts --ffmpeg-no-validation --dash-manifest-reload-attempts 5 --default-stream 720p,480p,best";
+      streamlinkArgs = "--stdout --ffmpeg-fout mpegts --ffmpeg-no-validation --dash-manifest-reload-attempts 5 --stream-segment-threads 2 --retry-open 3 --default-stream 720p,480p,best";
       streamlinkDirect = pkgs.writeShellScriptBin "streamlink" ''
         exec ${pkgs.streamlink}/bin/streamlink \
           ${streamlinkArgs} \
           "$@"
-      '';
-      streamlinkVpn = pkgs.writeScriptBin "streamlink-vpn" ''
-        #!${pkgs.python3}/bin/python3
-        import os
-        import signal
-        import socket
-        import sys
-
-        signal.signal(signal.SIGPIPE, signal.SIG_DFL)
-
-        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        sock.connect("${streamlinkSocket}")
-        sock.sendall(b"".join(arg.encode() + b"\0" for arg in sys.argv[1:]))
-        sock.shutdown(socket.SHUT_WR)
-
-        buf = memoryview(bytearray(65536))
-        while n := sock.recv_into(buf):
-            view = buf[:n]
-            while view:
-                written = os.write(1, view)
-                view = view[written:]
       '';
       streamlinkVpnServer = pkgs.writeShellScript "streamlink-vpn-server" ''
         set -euo pipefail
@@ -60,6 +38,88 @@
           ${streamlinkArgs} \
           "''${args[@]}"
       '';
+      mkStreamlinkVpn =
+        region:
+        let
+          unitName = "streamlink-${region}";
+          vpnNamespace = "tvh-${region}";
+          socketDir = "/run/${unitName}";
+          socketPath = "${socketDir}/streamlink.sock";
+          wrapper = pkgs.writeScriptBin unitName ''
+            #!${pkgs.python3}/bin/python3
+            import os
+            import signal
+            import socket
+            import sys
+
+            signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+
+            sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            sock.connect("${socketPath}")
+            sock.sendall(b"".join(arg.encode() + b"\0" for arg in sys.argv[1:]))
+            sock.shutdown(socket.SHUT_WR)
+
+            buf = memoryview(bytearray(65536))
+            while n := sock.recv_into(buf):
+                view = buf[:n]
+                while view:
+                    written = os.write(1, view)
+                    view = view[written:]
+          '';
+        in
+        {
+          inherit
+            unitName
+            socketDir
+            wrapper
+            ;
+          socket = {
+            description = "Unix socket for streamlink inside ${vpnNamespace}";
+            wantedBy = [ "sockets.target" ];
+            socketConfig = {
+              ListenStream = socketPath;
+              Accept = true;
+              SocketUser = "tvheadend";
+              SocketGroup = "tvheadend";
+              SocketMode = "0660";
+              DirectoryMode = "0755";
+              MaxConnections = 16;
+            };
+          };
+          service = {
+            description = "Streamlink egress inside ${vpnNamespace}";
+
+            vpnConfinement = {
+              enable = true;
+              inherit vpnNamespace;
+            };
+
+            # DynamicUser sets no HOME (and enables PrivateTmp); streamlink calls
+            # Path.home() at import time unless XDG_CACHE_HOME / HOME are set.
+            environment = {
+              HOME = "/tmp";
+              XDG_CACHE_HOME = "/tmp/.cache";
+              XDG_CONFIG_HOME = "/tmp/.config";
+            };
+
+            serviceConfig = {
+              ExecStart = streamlinkVpnServer;
+              StandardInput = "socket";
+              StandardOutput = "socket";
+              StandardError = "journal";
+              DynamicUser = true;
+              # streamlink exits 1 on EPIPE when tvheadend stops a mux.
+              SuccessExitStatus = [
+                1
+                "SIGPIPE"
+              ];
+              MemoryHigh = "256M";
+              MemoryMax = "512M";
+            };
+          };
+        };
+      streamlinkEs = mkStreamlinkVpn "es";
+      streamlinkMx = mkStreamlinkVpn "mx";
 
       # XMLTV grabber for the Spanish FTA channels; appears in Channel/EPG ->
       # EPG Grabber Modules after a rebuild. The image's own tv_grab_url takes
@@ -159,10 +219,12 @@
           # The streamlink closure; the wrappers are bound as files below.
           "/nix/store:/nix/store:ro"
           "${streamlinkDirect}/bin/streamlink:/etc/tvheadend/streamlink:ro"
-          "${streamlinkVpn}/bin/streamlink-vpn:/etc/tvheadend/streamlink-vpn:ro"
-          # Bind the parent directory rather than the socket file so restarting
-          # streamlink-vpn.socket doesn't leave a stale inode inside the container.
-          "${streamlinkSocketDir}:${streamlinkSocketDir}"
+          "${streamlinkEs.wrapper}/bin/${streamlinkEs.unitName}:/etc/tvheadend/streamlink-es:ro"
+          "${streamlinkMx.wrapper}/bin/${streamlinkMx.unitName}:/etc/tvheadend/streamlink-mx:ro"
+          # Bind parent directories rather than socket files so restarting a
+          # socket unit doesn't leave a stale inode inside the container.
+          "${streamlinkEs.socketDir}:${streamlinkEs.socketDir}"
+          "${streamlinkMx.socketDir}:${streamlinkMx.socketDir}"
           # /usr/local/bin/ is on the LSIO image's PATH so tvheadend's
           # grabber discovery picks this up alongside the bundled tv_grab_*
           # scripts in /usr/bin/.
@@ -180,55 +242,24 @@
         ];
       };
 
-      systemd.services.podman-tvheadend = {
-        after = [ "streamlink-vpn.socket" ];
-        wants = [ "streamlink-vpn.socket" ];
-      };
-
-      systemd.sockets.streamlink-vpn = {
-        description = "Unix socket for streamlink inside wg-tvh";
-        wantedBy = [ "sockets.target" ];
-        socketConfig = {
-          ListenStream = streamlinkSocket;
-          Accept = true;
-          SocketUser = "tvheadend";
-          SocketGroup = "tvheadend";
-          SocketMode = "0660";
-          DirectoryMode = "0755";
-          MaxConnections = 16;
-        };
-      };
-
-      systemd.services."streamlink-vpn@" = {
-        description = "Streamlink egress inside wg-tvh";
-
-        vpnConfinement = {
-          enable = true;
-          vpnNamespace = "wg-tvh";
-        };
-
-        # DynamicUser sets no HOME (and enables PrivateTmp); streamlink calls
-        # Path.home() at import time unless XDG_CACHE_HOME / HOME are set.
-        environment = {
-          HOME = "/tmp";
-          XDG_CACHE_HOME = "/tmp/.cache";
-          XDG_CONFIG_HOME = "/tmp/.config";
-        };
-
-        serviceConfig = {
-          ExecStart = streamlinkVpnServer;
-          StandardInput = "socket";
-          StandardOutput = "socket";
-          StandardError = "journal";
-          DynamicUser = true;
-          # streamlink exits 1 on EPIPE when tvheadend stops a mux.
-          SuccessExitStatus = [
-            1
-            "SIGPIPE"
+      systemd.services = {
+        podman-tvheadend = {
+          after = [
+            "${streamlinkEs.unitName}.socket"
+            "${streamlinkMx.unitName}.socket"
           ];
-          MemoryHigh = "256M";
-          MemoryMax = "512M";
+          wants = [
+            "${streamlinkEs.unitName}.socket"
+            "${streamlinkMx.unitName}.socket"
+          ];
         };
+        "${streamlinkEs.unitName}@" = streamlinkEs.service;
+        "${streamlinkMx.unitName}@" = streamlinkMx.service;
+      };
+
+      systemd.sockets = {
+        ${streamlinkEs.unitName} = streamlinkEs.socket;
+        ${streamlinkMx.unitName} = streamlinkMx.socket;
       };
 
       systemd.tmpfiles.rules = [
