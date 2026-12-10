@@ -125,9 +125,11 @@
       # groups, so writing to /mnt/media/recordings needs --group-add by GID.
       virtualisation.oci-containers.containers.tvheadend = {
         image = "lscr.io/linuxserver/tvheadend:latest";
+        labels."io.containers.autoupdate" = "registry";
         environment = {
           PUID = toString uid;
           PGID = toString gid;
+          UMASK = "002";
           TZ = config.time.timeZone;
         };
         volumes = [
@@ -146,8 +148,8 @@
         # HTSP (9982) is intentionally not exposed -- no native HTSP clients
         # on this network, and the jellyfin plugin uses the HTTP API on 9981.
         ports = [ "127.0.0.1:${toString port}:${toString port}" ];
+        devices = [ "/dev/dvb:/dev/dvb" ];
         extraOptions = [
-          "--device=/dev/dvb:/dev/dvb"
           "--group-add=${toString config.users.groups.video.gid}"
           "--group-add=${toString config.users.groups.media.gid}"
         ];

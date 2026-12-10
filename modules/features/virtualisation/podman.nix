@@ -13,5 +13,14 @@
         dockerSocket.enable = !dockerEnabled;
         defaultNetwork.settings.dns_enabled = true;
       };
+
+      systemd.timers.podman-auto-update = {
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnCalendar = "daily";
+          RandomizedDelaySec = "1h";
+          Persistent = true;
+        };
+      };
     };
 }
