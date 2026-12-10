@@ -17,14 +17,11 @@
       #   pipe:///etc/tvheadend/streamlink     ...   -> direct
       #
       # Installed on the host and bind-mounted rather than pip-installed in the
-      # container, which would need network at start and pin nothing.
-      #
-      # socks5h resolves DNS inside the namespace too; without the `h`,
-      # hostname lookups leak to the container's stub resolver. Bound as
+      # container, which would need network at start and pin nothing. Bound as
       # individual files because environment.etc leaves a dangling /etc/static
       # symlink inside the container.
-      socksPort = 1080;
-      socksHost = config.vpnNamespaces.wg-tvh.namespaceAddress;
+      streamlinkSocketDir = "/run/streamlink-vpn";
+      streamlinkSocket = "${streamlinkSocketDir}/streamlink.sock";
       # TVheadend pipe:// muxes read MPEG-TS on stdout; streamlink's ffmpegmux
       # defaults to matroska for DASH streams, which tvheadend drops as no input.
       streamlinkArgs = "--stdout --ffmpeg-fout mpegts --default-stream 720p,480p,best";
@@ -33,11 +30,34 @@
           ${streamlinkArgs} \
           "$@"
       '';
-      streamlinkVpn = pkgs.writeShellScriptBin "streamlink-vpn" ''
+      streamlinkVpn = pkgs.writeScriptBin "streamlink-vpn" ''
+        #!${pkgs.python3}/bin/python3
+        import os
+        import signal
+        import socket
+        import sys
+
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.connect("${streamlinkSocket}")
+        sock.sendall(b"".join(arg.encode() + b"\0" for arg in sys.argv[1:]))
+        sock.shutdown(socket.SHUT_WR)
+
+        buf = memoryview(bytearray(65536))
+        while n := sock.recv_into(buf):
+            view = buf[:n]
+            while view:
+                written = os.write(1, view)
+                view = view[written:]
+      '';
+      streamlinkVpnServer = pkgs.writeShellScript "streamlink-vpn-server" ''
+        set -euo pipefail
+        mapfile -d "" -t args
+        (( ''${#args[@]} > 0 ))
         exec ${pkgs.streamlink}/bin/streamlink \
           ${streamlinkArgs} \
-          --http-proxy socks5h://${socksHost}:${toString socksPort} \
-          "$@"
+          "''${args[@]}"
       '';
 
       # XMLTV grabber for the Spanish FTA channels; appears in Channel/EPG ->
@@ -139,6 +159,9 @@
           "/nix/store:/nix/store:ro"
           "${streamlinkDirect}/bin/streamlink:/etc/tvheadend/streamlink:ro"
           "${streamlinkVpn}/bin/streamlink-vpn:/etc/tvheadend/streamlink-vpn:ro"
+          # Bind the parent directory rather than the socket file so restarting
+          # streamlink-vpn.socket doesn't leave a stale inode inside the container.
+          "${streamlinkSocketDir}:${streamlinkSocketDir}"
           # /usr/local/bin/ is on the LSIO image's PATH so tvheadend's
           # grabber discovery picks this up alongside the bundled tv_grab_*
           # scripts in /usr/bin/.
@@ -155,11 +178,27 @@
         ];
       };
 
-      # What streamlink-vpn points at: only the stream fetches are tunneled,
-      # the container itself stays on the host network.
-      systemd.services.streamlink-socks = {
-        description = "SOCKS5 proxy in the wg-tvh netns (streamlink egress)";
-        wantedBy = [ "multi-user.target" ];
+      systemd.services.podman-tvheadend = {
+        after = [ "streamlink-vpn.socket" ];
+        wants = [ "streamlink-vpn.socket" ];
+      };
+
+      systemd.sockets.streamlink-vpn = {
+        description = "Unix socket for streamlink inside wg-tvh";
+        wantedBy = [ "sockets.target" ];
+        socketConfig = {
+          ListenStream = streamlinkSocket;
+          Accept = true;
+          SocketUser = "tvheadend";
+          SocketGroup = "tvheadend";
+          SocketMode = "0660";
+          DirectoryMode = "0755";
+          MaxConnections = 16;
+        };
+      };
+
+      systemd.services."streamlink-vpn@" = {
+        description = "Streamlink egress inside wg-tvh";
 
         vpnConfinement = {
           enable = true;
@@ -167,31 +206,15 @@
         };
 
         serviceConfig = {
-          ExecStart = "${pkgs.microsocks}/bin/microsocks -i 0.0.0.0 -p ${toString socksPort}";
+          ExecStart = streamlinkVpnServer;
+          StandardInput = "socket";
+          StandardOutput = "socket";
+          StandardError = "journal";
           DynamicUser = true;
-          Restart = "always";
-          RestartSec = "5s";
-          # Bursty live streams can fan out a few dozen sockets; cap well
-          # above the steady state so a bad day doesn't quietly OOM the
-          # proxy and stall every streamlink mux at once.
-          MemoryHigh = "64M";
-          MemoryMax = "128M";
+          MemoryHigh = "256M";
+          MemoryMax = "512M";
         };
       };
-
-      # Only way to get an INPUT accept rule on the veth (the chain is DROP by
-      # default); the DNAT it also installs is a no-op for local sources.
-      #
-      # Side effect: anyone on the LAN dialing appa:1080 gets an
-      # unauthenticated SOCKS5 relay out the wg-tvh exit. Acceptable on a
-      # trusted LAN -- block 1080 inbound if that changes.
-      vpnNamespaces.wg-tvh.portMappings = [
-        {
-          from = socksPort;
-          to = socksPort;
-          protocol = "tcp";
-        }
-      ];
 
       systemd.tmpfiles.rules = [
         "d /mnt/config/tvheadend 0750 tvheadend tvheadend - -"
