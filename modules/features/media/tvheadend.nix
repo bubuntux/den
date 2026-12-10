@@ -22,9 +22,21 @@
       # container, which would need network at start and pin nothing. Bound as
       # individual files because environment.etc leaves a dangling /etc/static
       # symlink inside the container.
+      # Cap ffmpeg's per-input probe on DASH named pipes (defaults to 5s/5MB)
+      # so cold tunes beat ExoPlayer's 15s live.m3u8 timeout.
+      streamlinkFfmpeg = pkgs.writeShellScript "streamlink-ffmpeg" ''
+        args=()
+        for arg in "$@"; do
+          if [[ "$arg" == "-i" ]]; then
+            args+=(-fflags +nobuffer -analyzeduration 500000 -probesize 500000)
+          fi
+          args+=("$arg")
+        done
+        exec ${pkgs.ffmpeg}/bin/ffmpeg "''${args[@]}"
+      '';
       # TVheadend pipe:// muxes read MPEG-TS on stdout; streamlink's ffmpegmux
       # defaults to matroska for DASH streams, which tvheadend drops as no input.
-      streamlinkArgs = "--stdout --ffmpeg-fout mpegts --ffmpeg-no-validation --dash-manifest-reload-attempts 5 --stream-segment-threads 2 --retry-open 3 --default-stream 720p,480p,best";
+      streamlinkArgs = "--stdout --ffmpeg-fout mpegts --ffmpeg-ffmpeg ${streamlinkFfmpeg} --ffmpeg-no-validation --dash-manifest-reload-attempts 5 --stream-segment-threads 2 --retry-open 3 --default-stream 720p,480p,best";
       streamlinkDirect = pkgs.writeShellScriptBin "streamlink" ''
         exec ${pkgs.streamlink}/bin/streamlink \
           ${streamlinkArgs} \
