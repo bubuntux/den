@@ -134,36 +134,52 @@
       # The guards are not paranoia: on 2026-05-26 an upstream served an HTML
       # error page with a 200 for a .gz path, and the bad payloads saturated
       # tvheadend's single spawn slot until the web UI stopped responding.
-      # EPG is not geo-restricted, so this does not go through wg-tvh.
-      tvGrabAtresplayer = pkgs.writeShellScriptBin "tv_grab_es_atresplayer" ''
-        set -euo pipefail
+      # EPG is not geo-restricted, so this does not go through the VPN namespaces.
+      mkEpgGrabber =
+        {
+          name,
+          description,
+          url,
+        }:
+        pkgs.writeShellScriptBin name ''
+          set -euo pipefail
 
-        case "''${1:-}" in
-          --description)  echo "Spain (Atresmedia community XMLTV)"; exit 0 ;;
-          --version)      echo "1.0"; exit 0 ;;
-          --capabilities) echo "baseline"; exit 0 ;;
-        esac
+          case "''${1:-}" in
+            --description)  echo "${description}"; exit 0 ;;
+            --version)      echo "1.0"; exit 0 ;;
+            --capabilities) echo "baseline"; exit 0 ;;
+          esac
 
-        url=https://epgshare01.online/epgshare01/epg_ripper_ES1.xml.gz
+          url=${url}
 
-        if ! out=$(${pkgs.curl}/bin/curl -fsSL --max-time 30 "$url" \
-                   | ${pkgs.gzip}/bin/gunzip); then
-          echo "tv_grab_es_atresplayer: fetch or gunzip of $url failed" >&2
-          exit 1
-        fi
+          if ! out=$(${pkgs.curl}/bin/curl -fsSL --max-time 30 "$url" \
+                     | ${pkgs.gzip}/bin/gunzip); then
+            echo "${name}: fetch or gunzip of $url failed" >&2
+            exit 1
+          fi
 
-        if [[ "$out" != '<?xml'* ]]; then
-          echo "tv_grab_es_atresplayer: response is not XML (upstream change?)" >&2
-          exit 1
-        fi
+          if [[ "$out" != '<?xml'* ]]; then
+            echo "${name}: response is not XML (upstream change?)" >&2
+            exit 1
+          fi
 
-        if [[ "$out" != *'<tv '* ]]; then
-          echo "tv_grab_es_atresplayer: XML doesn't look like XMLTV (no <tv> root)" >&2
-          exit 1
-        fi
+          if [[ "$out" != *'<tv '* ]]; then
+            echo "${name}: XML doesn't look like XMLTV (no <tv> root)" >&2
+            exit 1
+          fi
 
-        printf '%s' "$out"
-      '';
+          printf '%s' "$out"
+        '';
+      tvGrabAtresplayer = mkEpgGrabber {
+        name = "tv_grab_es_atresplayer";
+        description = "Spain (Atresmedia community XMLTV)";
+        url = "https://epgshare01.online/epgshare01/epg_ripper_ES1.xml.gz";
+      };
+      tvGrabMx = mkEpgGrabber {
+        name = "tv_grab_mx_epgshare01";
+        description = "Mexico (epgshare01 community XMLTV)";
+        url = "https://epgshare01.online/epgshare01/epg_ripper_MX1.xml.gz";
+      };
     in
     {
       key = "den:nixos.tvheadend";
@@ -229,6 +245,7 @@
           # grabber discovery picks this up alongside the bundled tv_grab_*
           # scripts in /usr/bin/.
           "${tvGrabAtresplayer}/bin/tv_grab_es_atresplayer:/usr/local/bin/tv_grab_es_atresplayer:ro"
+          "${tvGrabMx}/bin/tv_grab_mx_epgshare01:/usr/local/bin/tv_grab_mx_epgshare01:ro"
         ];
         # Loopback only: LAN web access flows through caddy; HTSP is for local Jellyfin.
         ports = [
