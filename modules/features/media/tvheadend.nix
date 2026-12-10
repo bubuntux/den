@@ -158,6 +158,9 @@
             exit 1
           fi
 
+          # epgshare01 MX1 starts with a UTF-8 BOM.
+          out="''${out#$'\xef\xbb\xbf'}"
+
           if [[ "$out" != '<?xml'* ]]; then
             echo "${name}: response is not XML (upstream change?)" >&2
             exit 1
