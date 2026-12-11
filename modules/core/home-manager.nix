@@ -10,7 +10,12 @@
 
   flake.modules = {
     nixos.home-manager =
-      { ... }:
+      {
+        config,
+        lib,
+        utils,
+        ...
+      }:
       {
         key = "den:nixos.home-manager";
         imports = [ inputs.home-manager.nixosModules.home-manager ];
@@ -20,6 +25,15 @@
           backupFileExtension = "bkp";
           sharedModules = [ self.modules.homeManager.home-manager ];
         };
+        # Stop dconfSettings from D-Bus-activating gvfsd-fuse at boot (no
+        # XDG_RUNTIME_DIR yet -> mounts ~/.gvfs, crashes on bus close, leaves
+        # a dead FUSE mount).
+        systemd.services = lib.mapAttrs' (
+          name: _:
+          lib.nameValuePair "home-manager-${utils.escapeSystemdPath name}" {
+            environment.GIO_USE_VFS = "local";
+          }
+        ) config.home-manager.users;
       };
 
     homeManager.home-manager = {
