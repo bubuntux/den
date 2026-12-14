@@ -102,6 +102,7 @@
       self.modules.homeManager.nix
       self.modules.homeManager.sops
       self.modules.homeManager.auto-upgrade
+      self.modules.homeManager.remote-open-client
       self.modules.homeManager.voicemode-client
       (
         {

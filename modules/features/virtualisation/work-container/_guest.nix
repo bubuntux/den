@@ -10,6 +10,8 @@
 }:
 { pkgs, ... }:
 let
+  remoteOpenPort = toString self.lib.remoteOpenPort;
+  remoteOpenForward = "127.0.0.1:${remoteOpenPort}:127.0.0.1:${remoteOpenPort}";
   # Reaching cvm from the host terminal, with that terminal's own
   # terminfo -- ghostty's ssh-terminfo feature cannot see this ssh.
   # See AGENTS.md, "Choosing a terminal".
@@ -28,11 +30,11 @@ let
         mkdir -p "''${marker%/*}" && : >"$marker"
       else
         echo "ssh-cvm: no $term terminfo on cvm, using xterm-256color" >&2
-        exec env TERM=xterm-256color ssh cvm "$@"
+        exec env TERM=xterm-256color ssh -R ${remoteOpenForward} cvm "$@"
       fi
     fi
 
-    exec ssh cvm "$@"
+    exec ssh -R ${remoteOpenForward} cvm "$@"
   '';
   # Zoom defaults to XWayland (xcb), which crashes in this pure-Wayland
   # container. Setting xwayland=false and enableWaylandShare=true makes
@@ -225,7 +227,10 @@ in
   users.users.juliogm.linger = true;
 
   home-manager.users.juliogm = {
-    imports = [ self.modules.homeManager.voicemode-server ];
+    imports = with self.modules.homeManager; [
+      remote-open-server
+      voicemode-server
+    ];
 
     den.voicemode.server = {
       tokenFile = "/run/secrets-host/voicemode_serve_token";
