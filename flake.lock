@@ -147,11 +147,11 @@
     "gws": {
       "flake": false,
       "locked": {
-        "lastModified": 1795555790,
-        "narHash": "sha256-3VR8pYAfvYNaBxTkNw0gvWh/dTP9sKZL8AjlWsE9QHg=",
+        "lastModified": 1797348199,
+        "narHash": "sha256-mJZK4FpdchQVa8HXh1yz0Mf6TZEjXYTQ0iYGUoKh7Gg=",
         "owner": "googleworkspace",
         "repo": "cli",
-        "rev": "8e945eed02a8230af122ec6247cc218d28c1f1ce",
+        "rev": "a03c82b813732736e64d62910fd98f48b01a40c7",
         "type": "github"
       },
       "original": {
@@ -204,11 +204,11 @@
         "systems": "systems_2"
       },
       "locked": {
-        "lastModified": 1797344311,
-        "narHash": "sha256-H8gyxzQl3gsdpaZ8JSecTtmt3i+cMiX9qDTvzPg5e1s=",
+        "lastModified": 1797345207,
+        "narHash": "sha256-y5aQKtPsodgC9SYpGVpZbRl4pn12qqrnREreMPS2A0E=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "c76721edcdab982bab71183e9b5f904cbd027629",
+        "rev": "6fae4ae68699c4ca573844b921a3226da0340dc2",
         "type": "github"
       },
       "original": {
