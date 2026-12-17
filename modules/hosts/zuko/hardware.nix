@@ -18,6 +18,53 @@
       # graphical session -- ntpd-rs / geoclue simply retry once the link is up.
       systemd.services.NetworkManager-wait-online.enable = false;
 
+      # Active-backup bond over the WD19TB dock Ethernet (primary) and Wi-Fi
+      # (backup), sharing the Wi-Fi MAC so the AP accepts frames and TCP/SSH
+      # connections survive plugging/unplugging the dock.
+      networking.networkmanager.ensureProfiles.profiles = {
+        home-bond = {
+          connection = {
+            id = "home-bond";
+            type = "bond";
+            interface-name = "bond0";
+            autoconnect-ports = "1";
+          };
+          ethernet.cloned-mac-address = "44:38:E8:DD:E6:BD";
+          bond = {
+            mode = "active-backup";
+            miimon = "100";
+            primary = "enp6s0u2u4";
+            fail_over_mac = "none";
+            num_grat_arp = "3";
+          };
+          ipv4.method = "auto";
+          ipv6 = {
+            addr-gen-mode = "default";
+            method = "auto";
+          };
+        };
+
+        home-bond-eth = {
+          connection = {
+            id = "home-bond-eth";
+            type = "ethernet";
+            autoconnect-priority = "10";
+            controller = "bond0";
+            port-type = "bond";
+          };
+          ethernet.mac-address = "D0:C1:B5:58:A5:C2";
+          bond-port.prio = "100";
+        };
+
+        home-wifi = {
+          connection = {
+            controller = "bond0";
+            port-type = "bond";
+          };
+          bond-port.prio = "10";
+        };
+      };
+
       boot.initrd.availableKernelModules = [
         "xhci_pci"
         "thunderbolt"
