@@ -17,6 +17,14 @@
         ];
       };
 
+      # Restore WAYLAND_DISPLAY for gamescope when Steam unsets it for the overlay.
+      steam-gamescope-wrapper = pkgs.writeShellScriptBin "gamescope" ''
+        if [ -z "''${WAYLAND_DISPLAY:-}" ] && [ -n "''${STEAM_HOST_WAYLAND_DISPLAY:-}" ]; then
+          export WAYLAND_DISPLAY="$STEAM_HOST_WAYLAND_DISPLAY"
+        fi
+        exec ${pkgs.gamescope}/bin/gamescope "$@"
+      '';
+
       restorePowerProfile = pkgs.writeShellScript "gamemode-restore-power-profile" ''
         for ps in /sys/class/power_supply/BAT*; do
           [ -r "$ps/status" ] || continue
@@ -45,7 +53,7 @@
         # No render-offload command here: a host with two GPUs installs its own
         # `gpu-offload`, and Steam's FHS reaches it through the host PATH.
         # See AGENTS.md, "GPU render offload".
-        extraPackages = with pkgs; [ gamescope ];
+        extraPackages = [ steam-gamescope-wrapper ];
       };
 
       # Steam hardware udev rules (controllers, VR headsets)

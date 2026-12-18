@@ -71,10 +71,16 @@
       ];
 
       # Run Steam itself under PRIME offload so fossilize_replay pre-compiles
-      # Vulkan shaders for the dGPU instead of the session-pinned Intel iGPU.
+      # Vulkan shaders for the dGPU instead of the session-pinned Intel iGPU,
+      # and force XWayland so the Steam Overlay hooks native Wayland games
+      # (the gamescope wrapper in profile-gaming restores STEAM_HOST_WAYLAND_DISPLAY).
       programs.steam.package = lib.mkIf config.programs.steam.enable (
         pkgs.steam.override {
-          extraProfile = gpuOffloadEnv;
+          extraProfile = ''
+            ${gpuOffloadEnv}
+            export STEAM_HOST_WAYLAND_DISPLAY="''${WAYLAND_DISPLAY:-}"
+            unset WAYLAND_DISPLAY
+          '';
         }
       );
 
