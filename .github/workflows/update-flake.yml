@@ -1,7 +1,7 @@
 name: Update flake inputs
 on:
   schedule:
-    - cron: '37 1,13 * * *' # Every 12 hours at 01:37 and 13:37 UTC (19:37 and 07:37 UTC-6)
+    - cron: '37 11,23 * * *' # Every 12 hours at 11:37 and 23:37 UTC (06:37 and 18:37 CDT / UTC-5)
   workflow_dispatch:
 concurrency:
   group: flake-update
