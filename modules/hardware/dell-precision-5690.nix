@@ -12,6 +12,17 @@
       pkgs,
       ...
     }:
+    let
+      gpuOffloadEnv = ''
+        unset __EGL_VENDOR_LIBRARY_FILENAMES
+        unset VK_DRIVER_FILES
+        export __NV_PRIME_RENDER_OFFLOAD=1
+        export __NV_PRIME_RENDER_OFFLOAD_PROVIDER=NVIDIA-G0
+        export __GLX_VENDOR_LIBRARY_NAME=nvidia
+        export __VK_LAYER_NV_optimus=NVIDIA_only
+        export __GL_SHADER_DISK_CACHE_SIZE=8589934592
+      '';
+    in
     {
       key = "den:nixos.dell-precision-5690";
       imports = [
@@ -54,15 +65,18 @@
 
       environment.systemPackages = [
         (pkgs.writeShellScriptBin "gpu-offload" ''
-          unset __EGL_VENDOR_LIBRARY_FILENAMES
-          unset VK_DRIVER_FILES
-          export __NV_PRIME_RENDER_OFFLOAD=1
-          export __NV_PRIME_RENDER_OFFLOAD_PROVIDER=NVIDIA-G0
-          export __GLX_VENDOR_LIBRARY_NAME=nvidia
-          export __VK_LAYER_NV_optimus=NVIDIA_only
+          ${gpuOffloadEnv}
           exec "$@"
         '')
       ];
+
+      # Run Steam itself under PRIME offload so fossilize_replay pre-compiles
+      # Vulkan shaders for the dGPU instead of the session-pinned Intel iGPU.
+      programs.steam.package = lib.mkIf config.programs.steam.enable (
+        pkgs.steam.override {
+          extraProfile = gpuOffloadEnv;
+        }
+      );
 
       hardware = {
         enableRedistributableFirmware = lib.mkDefault true;
