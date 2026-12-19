@@ -72,8 +72,14 @@
 
       # Run Steam itself under PRIME offload so fossilize_replay pre-compiles
       # Vulkan shaders for the dGPU instead of the session-pinned Intel iGPU.
+      # Wake the dGPU before bwrap starts so Steam's -child-update-ui does not
+      # block on D3cold resume while holding ~/.steam/steam.pipe open across
+      # the SteamRT3 re-exec.
       programs.steam.package = lib.mkIf config.programs.steam.enable (
         pkgs.steam.override {
+          extraPreBwrapCmds = ''
+            ${lib.getExe' config.hardware.nvidia.package.bin "nvidia-smi"} -L >/dev/null 2>&1 || true
+          '';
           extraProfile = gpuOffloadEnv;
         }
       );
