@@ -15,6 +15,7 @@
         cloudflare-ddns
         crowdsec
         crowdsec-bouncers
+        flaresolverr
         # forgejo
         freshrss
         gickup
