@@ -20,7 +20,6 @@
         user = null;
         mediaGroup = false;
         requiresMounts = [ ];
-        proxy = false;
         resources = {
           memoryHigh = "8%";
           memoryMax = "12%";
