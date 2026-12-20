@@ -75,6 +75,8 @@
       # Wake the dGPU before bwrap starts so Steam's -child-update-ui does not
       # block on D3cold resume while holding ~/.steam/steam.pipe open across
       # the SteamRT3 re-exec.
+      # Recommended Steam Launch Options on this host (disables cross-GPU direct scan-out):
+      #   gamescope --force-composition -w 2560 -h 1440 -W 2560 -H 1440 -r 60 -o 30 -f -- %command%
       programs.steam.package = lib.mkIf config.programs.steam.enable (
         pkgs.steam.override {
           extraPreBwrapCmds = ''
