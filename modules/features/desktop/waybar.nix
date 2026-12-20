@@ -228,7 +228,7 @@
           exec = "${backlight-script}/bin/waybar-backlight";
           format = "{}";
           return-type = "json";
-          interval = 5;
+          interval = 15;
           on-click = "${pkgs.brightnessctl}/bin/brightnessctl set 100%";
           on-click-middle = "${pkgs.brightnessctl}/bin/brightnessctl set 50%";
           on-click-right = "${pkgs.brightnessctl}/bin/brightnessctl set 10%";
@@ -354,21 +354,21 @@
           format = "{}";
           return-type = "json";
           exec = "${temp-script}/bin/waybar-temp";
-          interval = 5;
+          interval = 15;
         };
 
         "custom/gpu" = {
           format = "{}";
           return-type = "json";
           exec = lib.getExe gpu;
-          interval = 5;
+          interval = 10;
         };
 
         "custom/services" = {
           format = "{}";
           return-type = "json";
           exec = lib.getExe services;
-          interval = 5;
+          interval = 15;
         };
 
         "custom/weather-f" = {

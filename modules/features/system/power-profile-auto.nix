@@ -15,13 +15,23 @@ _: {
         exit 1
       '';
 
+      setSlpcProfile = profile: ''
+        for f in /sys/class/drm/card*/gt/gt*/slpc_power_profile; do
+          if [ -w "$f" ]; then
+            echo ${profile} > "$f"
+          fi
+        done
+      '';
+
       powerProfileSwitch = pkgs.writeShellScript "power-profile-switch" ''
         if ${acOnline}; then
           ${pkgs.power-profiles-daemon}/bin/powerprofilesctl set balanced
           ${pkgs.brightnessctl}/bin/brightnessctl set 100%
+          ${setSlpcProfile "base"}
         else
           ${pkgs.power-profiles-daemon}/bin/powerprofilesctl set power-saver
           ${pkgs.brightnessctl}/bin/brightnessctl set 35%
+          ${setSlpcProfile "power_saving"}
         fi
       '';
     in
