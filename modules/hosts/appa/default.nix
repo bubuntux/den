@@ -38,7 +38,7 @@
   # Everything here argues from one premise: a headless box that can sit
   # unreachable for weeks, on 4 slow cores and limited RAM.
   flake.modules.nixos.appa =
-    { lib, ... }:
+    { lib, pkgs, ... }:
     {
       key = "den:nixos.appa#host";
       imports = with self.modules.nixos; [
@@ -50,21 +50,40 @@
       networking.hostName = "appa";
       system.stateVersion = "25.11";
 
-      # Weekly switch, never an unattended reboot: a new kernel is staged as the
-      # boot default and waits for a deliberate, attended one.
-      #
-      # allowReboot=true cost 37h of downtime on 2026-06-07 -- the box rebooted
-      # itself at 03:19 during a vacation and hung before POST on a Gemini Lake
-      # firmware quirk, which the watchdog cannot recover from. A headless box
-      # that can sit unreachable for weeks must not gamble on firmware coming
-      # back. See reboot=pci in hardware.nix.
+      # Daily live switch in the quiet 04:15-05:15 gap (after Bazarr's 04:00
+      # subtitle scan, before gickup at 05:15). Reboots are handled separately
+      # on Sunday once a week rather than via allowReboot.
       system.autoUpgrade = {
         # Unattended and switching live, so follow the branch CI advances only
         # on a full pass rather than whatever is on main right now.
         flake = "github:bubuntux/den/green#appa";
-        dates = "Sun *-*-* 03:00:00";
+        dates = "*-*-* 04:15:00";
+        randomizedDelaySec = "5min";
         operation = "switch";
         allowReboot = false;
+      };
+
+      systemd.services.weekly-reboot = {
+        description = "Weekly reboot to pick up staged kernel and microcode";
+        after = [ "nixos-upgrade.service" ];
+        serviceConfig.Type = "oneshot";
+        script = ''
+          state="$(${pkgs.systemd}/bin/systemctl is-active nixos-upgrade.service || true)"
+          if [ "$state" = "active" ] || [ "$state" = "activating" ]; then
+            echo "Skipping weekly reboot: nixos-upgrade.service is $state"
+            exit 0
+          fi
+          exec ${pkgs.systemd}/bin/systemctl reboot
+        '';
+      };
+
+      systemd.timers.weekly-reboot = {
+        description = "Weekly reboot timer";
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnCalendar = "Sun *-*-* 04:45:00";
+          Persistent = false;
+        };
       };
 
       # 4-core J5040 with limited RAM; keep build parallelism conservative
