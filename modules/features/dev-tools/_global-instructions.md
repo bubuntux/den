@@ -11,9 +11,40 @@
 
 ## Principles
 
-- Simplicity first: minimal, targeted changes; root causes over patches
-- Verify before done: prove it works (tests, logs, real output)
-- Scope discipline: note unrelated issues, don't fix them
+### 1. Think Before Coding
+
+**Don't assume. Don't hide confusion. Surface tradeoffs.**
+
+- State assumptions explicitly. If something is unclear, stop and ask.
+- If multiple interpretations exist, present them — don't pick one silently.
+- If a simpler approach exists, push back and say so.
+
+### 2. Simplicity First
+
+**Minimum code that solves the problem. Nothing speculative.**
+
+- Before writing code or adding a dependency, check if the repo or stdlib already handles it.
+- Fix root causes over patches.
+- No unrequested features, single-use abstractions, speculative configurability, or error handling for impossible states.
+- Test: *"Would a senior engineer call this overcomplicated?"* If you wrote 200 lines and 50 works, rewrite it.
+
+### 3. Surgical Changes
+
+**Touch only what you must. Clean up only your own mess.**
+
+- Every changed line should trace directly to the request.
+- Don't reformat, refactor, or "improve" adjacent working code. Note unrelated issues; don't fix them.
+- Remove unused imports or variables your own edits created, not pre-existing dead code (mention it if you spot it).
+
+### 4. Goal-Driven Execution
+
+**Define success criteria. Prove it works before calling it done.**
+
+- Turn tasks into verifiable checks and run them (tests, logs, real output):
+  - "Fix the bug" → reproduce it first, fix it, re-run to prove it passes
+  - "Add validation" → test invalid inputs, then make them pass
+  - "Refactor X" → verify tests/behavior pass before and after
+- For multi-step work, state a brief plan with a verification step for each part.
 
 ## Code Quality
 
@@ -27,7 +58,7 @@
 ## Version Control (jj)
 
 - Always prefer jj over git; use jj for every version-control operation (`jj st`, `jj diff`, `jj commit`)
-- Show the diff and proposed change description before you commit
+- Show a summary of the changes and proposed commit message before you commit
 - Follow whatever commit message standard the current repo uses (check repo docs and recent history); otherwise default to [Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/#specification):
   - Format: `<type>[optional scope][!]: <description>` followed by optional body and footer(s) separated by blank lines
   - Types: `feat` (new feature), `fix` (bug fix), `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
