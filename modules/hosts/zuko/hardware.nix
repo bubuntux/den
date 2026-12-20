@@ -58,6 +58,7 @@
 
         home-wifi = {
           connection = {
+            id = lib.mkForce "home-bond-wifi";
             controller = "bond0";
             port-type = "bond";
           };
