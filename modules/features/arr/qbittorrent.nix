@@ -86,6 +86,10 @@
             Session = {
               Interface = "wg0";
               InterfaceName = "wg0";
+              ReannounceWhenAddressChanged = true;
+              LSDEnabled = false;
+              MaxConnections = 250;
+              MaxConnectionsPerTorrent = 50;
               QueueingSystemEnabled = false;
               PerformanceWarning = true;
               DefaultSavePath = defaultSavePath;
@@ -94,9 +98,12 @@
               DiskIOType = "Posix";
               AsyncIOThreadsCount = 2;
               CheckingMemUsageSize = 64;
+              PieceExtentAffinity = true;
+              ResumeDataStorageType = "SQLite";
               SaveResumeDataInterval = 60;
               # The *arrs hardlink the wanted files out, so this only avoids
               # burning seed-tree space on junk that rides along.
+              ExcludedFileNamesEnabled = true;
               ExcludedFileNames = lib.concatStringsSep ", " [
                 # text/info/release metadata
                 "*.txt"
@@ -168,10 +175,16 @@
               BandwidthSchedulerEnabled = true;
               AlternativeGlobalUPSpeedLimit = 1024;
               AlternativeGlobalDLSpeedLimit = 0;
+              # Fallback share limits for torrents without per-indexer goals
+              # from the *arrs (30 days or 2.0 ratio, then stop seeding).
+              GlobalMaxRatio = 2;
+              GlobalMaxSeedingMinutes = 43200;
+              ShareLimitAction = "Stop";
             };
           };
           Preferences = {
             Connection.UPnP = false;
+            Downloads.UseIncompleteExtension = true;
             General.StatusbarExternalIPDisplayed = true;
             Scheduler = {
               days = "Weekday";
