@@ -1,5 +1,6 @@
 {
   self,
+  inputs,
   lib,
   workUid,
   workHome,
@@ -98,6 +99,7 @@ in
     "com.cloudflare.WarpCli.desktop";
 
   environment.systemPackages = with pkgs; [
+    inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.claude-desktop
     cloudflare-warp
     ssh-cvm
     # Chrome uses V4L2 for cameras (the default), so it sees the DroidCam
@@ -280,6 +282,7 @@ in
       "x-scheme-handler/https" = "google-chrome.desktop";
       "x-scheme-handler/about" = "google-chrome.desktop";
       "x-scheme-handler/unknown" = "google-chrome.desktop";
+      "x-scheme-handler/claude" = "com.anthropic.Claude.desktop";
       "x-scheme-handler/slack" = "slack.desktop";
       "x-scheme-handler/zoommtg" = "zoom-work.desktop";
       "x-scheme-handler/zoomus" = "zoom-work.desktop";

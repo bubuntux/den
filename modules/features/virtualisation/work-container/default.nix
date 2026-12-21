@@ -1,4 +1,4 @@
-{ self, ... }:
+{ self, inputs, ... }:
 {
   flake.modules = {
     homeManager.work-container = import ./_desktop.nix;
@@ -190,6 +190,7 @@
           config = import ./_guest.nix {
             inherit
               self
+              inputs
               lib
               workUid
               workHome

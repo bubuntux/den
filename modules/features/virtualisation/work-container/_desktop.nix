@@ -26,7 +26,8 @@ let
         exec machinectl -q shell juliogm@work /bin/sh -l -c 'exec ${cmd}'
       fi
     '';
-  # Both Slack and Zoom live only in the container.
+  # Claude, Slack and Zoom live only in the container.
+  claude-work-open = mkUriOpener "claude-work-open" "claude-desktop";
   slack-work-open = mkUriOpener "slack-work-open" "slack";
   zoom-work-open = mkUriOpener "zoom-work-open" "zoom-work";
   # The WARP enrollment token comes back as a com.cloudflare.warp:// link,
@@ -43,6 +44,17 @@ in
     };
     packages = with pkgs; [
       work-run
+      (makeDesktopItem {
+        name = "claude-work";
+        desktopName = "Claude (Work)";
+        exec = "${claude-work-open}/bin/claude-work-open %u";
+        icon = "claude-desktop";
+        categories = [
+          "Utility"
+          "Development"
+        ];
+        mimeTypes = [ "x-scheme-handler/claude" ];
+      })
       (makeDesktopItem {
         name = "slack-work";
         desktopName = "Slack (Work)";
@@ -123,9 +135,10 @@ in
     ];
   };
 
-  # Route slack://, zoom:// and the WARP enrollment callback into the work
-  # container.
+  # Route claude://, slack://, zoom:// and the WARP enrollment callback into
+  # the work container.
   xdg.mimeApps.defaultApplications = {
+    "x-scheme-handler/claude" = "claude-work.desktop";
     "x-scheme-handler/com.cloudflare.warp" = "warp-work.desktop";
     "x-scheme-handler/slack" = "slack-work.desktop";
     "x-scheme-handler/zoommtg" = "zoom-work.desktop";
