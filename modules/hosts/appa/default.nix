@@ -117,6 +117,10 @@
         "net.ipv4.tcp_rmem" = "4096 131072 7500000";
         "net.ipv4.tcp_wmem" = "4096 16384 7500000";
         "net.ipv4.tcp_mtu_probing" = 1;
+        # Override bundle-host's BBRv1: loss-blind pacing overruns shallow
+        # 100 Mbps TV NIC / Wi-Fi buffers on LAN.
+        "net.core.default_qdisc" = "fq_codel";
+        "net.ipv4.tcp_congestion_control" = "cubic";
       };
       systemd.settings.Manager.RuntimeWatchdogSec = "60s";
 
