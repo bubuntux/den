@@ -19,8 +19,8 @@
       systemd.services.NetworkManager-wait-online.enable = false;
 
       # Active-backup bond over the WD19TB dock Ethernet (primary) and Wi-Fi
-      # (backup), sharing the Wi-Fi MAC so the AP accepts frames and TCP/SSH
-      # connections survive plugging/unplugging the dock.
+      # (backup), sharing a stable generated MAC so the AP accepts frames and
+      # TCP/SSH connections survive plugging/unplugging the dock.
       networking.networkmanager.ensureProfiles.profiles = {
         home-bond = {
           connection = {
@@ -29,7 +29,7 @@
             interface-name = "bond0";
             autoconnect-ports = "1";
           };
-          ethernet.cloned-mac-address = "44:38:E8:DD:E6:BD";
+          ethernet.cloned-mac-address = "stable";
           bond = {
             mode = "active-backup";
             miimon = "100";
