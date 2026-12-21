@@ -99,7 +99,10 @@ in
     "com.cloudflare.WarpCli.desktop";
 
   environment.systemPackages = with pkgs; [
-    inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.claude-desktop
+    # Use unwrapped: buildFHSEnv's bwrap userns maps root-owned /nix/store
+    # files to nobody (65534), which makes OpenSSH reject Home Manager's
+    # ~/.ssh/config symlink. The container already enables nix-ld.
+    inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.claude-desktop.unwrapped
     cloudflare-warp
     ssh-cvm
     # Chrome uses V4L2 for cameras (the default), so it sees the DroidCam
