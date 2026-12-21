@@ -292,7 +292,9 @@
           # (e.g. 10.0.0.0/8 via the host bridge) that capture the VPN
           # gateway address, so NAT-PMP requests never reach the tunnel.
           subnet="$(echo "$addr" | cut -d. -f1-3).0/24"
-          if ip route replace "$subnet" dev wg0; then
+          # proto static so wg-up's sync_bridge_routes (which only prunes
+          # proto boot) keeps this route across wg.service reloads.
+          if ip route replace "$subnet" dev wg0 proto static; then
             echo "pinned $subnet via wg0 (override for allowedIngress routes)"
           else
             echo "warn: failed to pin $subnet via wg0" >&2
@@ -363,8 +365,12 @@
               echo "warn: tcp ($tcp_port) and udp ($udp_port) ports differ; using $port" >&2
             fi
 
-            if [ "$port" != "$fw_port" ]; then
-              echo "VPN assigned port $port (was $fw_port)"
+            if [ "$port" != "$fw_port" ] || ! iptables -C INPUT -i wg0 -j natpmp-in 2>/dev/null; then
+              if [ "$port" != "$fw_port" ]; then
+                echo "VPN assigned port $port (was $fw_port)"
+              else
+                echo "restoring natpmp-in firewall rules for port $port"
+              fi
               set_fw_port "$port"
               fw_port=$port
             fi

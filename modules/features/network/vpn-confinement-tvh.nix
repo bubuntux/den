@@ -19,11 +19,17 @@
       # streaming traffic doesn't share an exit IP with torrenting.
       sops.secrets.wireguard_config_tvh_es = {
         sopsFile = "${self}/secrets/appa.yaml";
-        restartUnits = [ "tvh-es.service" ];
+        restartUnits = [
+          "tvh-es.service"
+          "tvh-es-tunnel.service"
+        ];
       };
       sops.secrets.wireguard_config_tvh_mx = {
         sopsFile = "${self}/secrets/appa.yaml";
-        restartUnits = [ "tvh-mx.service" ];
+        restartUnits = [
+          "tvh-mx.service"
+          "tvh-mx-tunnel.service"
+        ];
       };
 
       # Every per-namespace resource is keyed off the namespace name and bridge

@@ -21,7 +21,10 @@
       # the system boots normally.
       sops.secrets.wireguard_config = {
         sopsFile = "${self}/secrets/appa.yaml";
-        restartUnits = [ "wg.service" ];
+        restartUnits = [
+          "wg.service"
+          "wg-tunnel.service"
+        ];
       };
 
       vpnNamespaces.wg = {
