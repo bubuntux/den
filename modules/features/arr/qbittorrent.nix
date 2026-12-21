@@ -53,8 +53,7 @@
         inNamespace = true;
         # Active downloads + libtorrent disk caches have been observed near
         # 1.3 GB on appa. CPUWeight=50 -- pure background work, must yield to
-        # streams. The natpmp sidecar runs in this same slice via systemd's
-        # parent-service grouping.
+        # streams.
         #
         # cpuQuota one core: hash checks and torrent rechecks are the most
         # reliable way to spike this service, and weight alone only helps under
@@ -80,10 +79,13 @@
         # any setting changed via the WebUI is lost on rebuild/reboot. To
         # make a preference persist, declare it here.
         serverConfig = {
+          LegalNotice.Accepted = true;
           Core.AutoDeleteAddedTorrentFile = "IfAdded";
           BitTorrent = {
             MergeTrackersEnabled = true;
             Session = {
+              Interface = "wg0";
+              InterfaceName = "wg0";
               QueueingSystemEnabled = false;
               PerformanceWarning = true;
               DefaultSavePath = defaultSavePath;
@@ -169,6 +171,7 @@
             };
           };
           Preferences = {
+            Connection.UPnP = false;
             General.StatusbarExternalIPDisplayed = true;
             Scheduler = {
               days = "Weekday";
@@ -236,7 +239,10 @@
       systemd.services.qbittorrent-natpmp = {
         description = "NAT-PMP port forwarder for qBittorrent";
         wantedBy = [ "multi-user.target" ];
-        after = [ "qbittorrent.service" ];
+        after = [
+          "wg-tunnel.service"
+          "qbittorrent.service"
+        ];
         wants = [ "qbittorrent.service" ];
 
         vpnConfinement = {
@@ -266,7 +272,8 @@
           set -uo pipefail
           webui=http://127.0.0.1:${toString webuiPort}
           fw_port=0
-          qb_port=0
+
+          trap 'iptables -F natpmp-in 2>/dev/null || true' EXIT
 
           # Derive the NAT-PMP gateway from wg0's assigned address: most
           # WireGuard VPN providers (ProtonVPN, Mullvad, AzireVPN, ...) put
@@ -303,12 +310,50 @@
             printf '%s\n' "$out" | grep -m1 -oP 'Mapped public port \K[0-9]+'
           }
 
-          while :; do
-            tcp_port=$(lease tcp) || tcp_port=""
-            udp_port=$(lease udp) || udp_port=""
+          set_fw_port() {
+            local port=$1
+            iptables -N natpmp-in 2>/dev/null || true
+            iptables -C INPUT -i wg0 -j natpmp-in 2>/dev/null || iptables -I INPUT -i wg0 -j natpmp-in
+            iptables -F natpmp-in
+            iptables -A natpmp-in -p tcp --dport "$port" -j ACCEPT
+            iptables -A natpmp-in -p udp --dport "$port" -j ACCEPT
+          }
 
-            if [ -z "$tcp_port" ] || [ -z "$udp_port" ]; then
-              echo "lease incomplete (tcp='$tcp_port' udp='$udp_port'); retrying in 10s" >&2
+          current_qb_port() {
+            curl -sf --max-time 2 "$webui/api/v2/app/preferences" \
+              | grep -m1 -oP '"listen_port":\K[0-9]+'
+          }
+
+          sync_qb_port() {
+            local target=$1 current _
+            for _ in 1 2 3 4 5 6 7 8 9 10; do
+              if current=$(current_qb_port) && [ -n "$current" ]; then
+                if [ "$current" = "$target" ]; then
+                  return 0
+                fi
+                if curl -sf --max-time 2 \
+                     --data-urlencode "json={\"listen_port\":$target}" \
+                     "$webui/api/v2/app/setPreferences" >/dev/null
+                then
+                  echo "qbittorrent listen_port updated to $target (was $current)"
+                  return 0
+                fi
+              fi
+              sleep 2
+            done
+            echo "warn: failed to sync port $target to qbittorrent (will retry)" >&2
+            return 1
+          }
+
+          while :; do
+            if ! tcp_port=$(lease tcp) || [ -z "$tcp_port" ]; then
+              echo "tcp lease failed; retrying in 10s" >&2
+              sleep 10
+              continue
+            fi
+
+            if ! udp_port=$(lease udp) || [ -z "$udp_port" ]; then
+              echo "udp lease failed (tcp='$tcp_port'); retrying in 10s" >&2
               sleep 10
               continue
             fi
@@ -320,29 +365,15 @@
 
             if [ "$port" != "$fw_port" ]; then
               echo "VPN assigned port $port (was $fw_port)"
-
-              if [ "$fw_port" != "0" ]; then
-                iptables -D INPUT -i wg0 -p tcp --dport "$fw_port" -j ACCEPT 2>/dev/null || true
-                iptables -D INPUT -i wg0 -p udp --dport "$fw_port" -j ACCEPT 2>/dev/null || true
-              fi
-              iptables -I INPUT -i wg0 -p tcp --dport "$port" -j ACCEPT
-              iptables -I INPUT -i wg0 -p udp --dport "$port" -j ACCEPT
+              set_fw_port "$port"
               fw_port=$port
             fi
 
-            if [ "$port" != "$qb_port" ]; then
-              if curl -sf --max-time 5 \
-                   --data-urlencode "json={\"listen_port\":$port}" \
-                   "$webui/api/v2/app/setPreferences" >/dev/null
-              then
-                echo "qbittorrent listen_port updated to $port"
-                qb_port=$port
-              else
-                echo "warn: failed to push port to qbittorrent (will retry)" >&2
-              fi
+            if sync_qb_port "$port"; then
+              sleep 45
+            else
+              sleep 15
             fi
-
-            sleep 45
           done
         '';
       };
