@@ -82,6 +82,7 @@
           LegalNotice.Accepted = true;
           Core.AutoDeleteAddedTorrentFile = "IfAdded";
           BitTorrent = {
+            ExcludedFileNamesEnabled = true;
             MergeTrackersEnabled = true;
             Session = {
               Interface = "wg0";
@@ -103,7 +104,6 @@
               SaveResumeDataInterval = 60;
               # The *arrs hardlink the wanted files out, so this only avoids
               # burning seed-tree space on junk that rides along.
-              ExcludedFileNamesEnabled = true;
               ExcludedFileNames = lib.concatStringsSep ", " [
                 # text/info/release metadata
                 "*.txt"
