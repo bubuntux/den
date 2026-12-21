@@ -46,8 +46,9 @@
         # orphaned Plex Script Host children instead of hanging 90s.
         KillSignal = lib.mkForce "SIGTERM";
         KillMode = "mixed";
-        MemoryHigh = "6%";
-        MemoryMax = "12%";
+        MemoryHigh = "15%";
+        MemoryMax = "25%";
+        MemorySwapMax = "10%";
         CPUWeight = 150;
         IOWeight = 150;
       };
