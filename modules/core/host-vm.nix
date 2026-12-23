@@ -24,12 +24,12 @@
               wrapper = pkgs.writeShellScriptBin "run-${name}-vm-wrapper" ''
                 export QEMU_OPTS="-m 4096 -smp 2 -enable-kvm -cpu host -vga virtio -display gtk,gl=on $QEMU_OPTS"
 
-                # If the invoking user has an SSH dir, expose it to the VM
-                # under the 9p tag `user-ssh`. The sops module mounts it at
-                # /run/host-ssh inside the VM so secrets encrypted to the
+                # If the invoking user has a sops age key dir, expose it to the VM
+                # under the 9p tag `user-sops`. The sops module mounts it at
+                # /run/host-sops inside the VM so secrets encrypted to the
                 # user's age key can decrypt. Skipped silently when absent.
-                if [ -d "$HOME/.ssh" ]; then
-                  export QEMU_OPTS="$QEMU_OPTS -virtfs local,path=$HOME/.ssh,security_model=mapped-xattr,mount_tag=user-ssh,readonly=on"
+                if [ -d "$HOME/.config/sops/age" ]; then
+                  export QEMU_OPTS="$QEMU_OPTS -virtfs local,path=$HOME/.config/sops/age,security_model=mapped-xattr,mount_tag=user-sops,readonly=on"
                 fi
 
                 exec ${vmScript} "$@"

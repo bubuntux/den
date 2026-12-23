@@ -185,7 +185,8 @@
             fi
           '';
 
-          sops.age.sshKeyPaths = [ "${config.home.homeDirectory}/.ssh/id_ed25519" ];
+          sops.age.keyFile = "${config.home.homeDirectory}/.config/sops/age/keys.txt";
+          sops.age.sshKeyPaths = [ ];
           sops.secrets.git_config.sopsFile = "${self}/secrets/juliogm.yaml";
           sops.secrets.jj_config.sopsFile = "${self}/secrets/juliogm.yaml";
           sops.secrets.voicemode_serve_token.sopsFile = "${self}/secrets/juliogm.yaml";
