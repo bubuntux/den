@@ -102,6 +102,7 @@
         # 100 Mbps TV NIC / Wi-Fi buffers on LAN.
         "net.core.default_qdisc" = "fq_codel";
         "net.ipv4.tcp_congestion_control" = "cubic";
+        "net.ipv4.tcp_slow_start_after_idle" = 0;
       };
       systemd.settings.Manager.RuntimeWatchdogSec = "60s";
 
