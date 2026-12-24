@@ -224,6 +224,14 @@
             # stall caddy.service until systemd's 90s TimeoutStopSec SIGKILL.
             grace_period 5s
 
+            # Caddy 2.11 defaults write_idle to 1m, which aborts Plex/Jellyfin
+            # streams when a player pauses reading with a full buffer.
+            servers {
+              timeouts {
+                write_idle 30m
+              }
+            }
+
             order crowdsec first
             order rate_limit before basic_auth
 
@@ -241,6 +249,20 @@
           # file-glob acquisition sat silently empty.
           virtualHosts."*.{$BASE_DOMAIN}".logFormat = ''
             output stdout
+            format filter {
+              wrap json
+              fields {
+                request>uri query {
+                  replace X-Plex-Token REDACTED
+                  replace ApiKey REDACTED
+                  replace api_key REDACTED
+                  replace token REDACTED
+                }
+                request>headers>X-Plex-Token replace REDACTED
+                request>headers>X-Emby-Token replace REDACTED
+                request>headers>X-MediaBrowser-Token replace REDACTED
+              }
+            }
           '';
 
           virtualHosts."*.{$BASE_DOMAIN}".extraConfig = ''
