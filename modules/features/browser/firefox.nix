@@ -223,7 +223,6 @@ let
         "news.ycombinator.com"
         "x.com"
         "youtube.com"
-        "reddit.com"
       ];
       times = "0900-1700";
       days = weekdays;
@@ -234,6 +233,7 @@ let
       limitMins = "30";
       limitPeriod = "86400";
       days = everyDay;
+      allowOverride = false;
     }
   ];
 
@@ -279,7 +279,7 @@ let
       # Off by default, and then a page already open when the window opens or
       # the budget runs out stays usable until the next navigation.
       "activeBlock${toString set}" = true;
-      "allowOverride${toString set}" = true;
+      "allowOverride${toString set}" = opts.allowOverride or true;
     }) blockSets
   );
 in
