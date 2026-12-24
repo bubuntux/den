@@ -16,7 +16,6 @@
         crowdsec
         crowdsec-bouncers
         flaresolverr
-        # forgejo
         freshrss
         gickup
         home-assistant-proxy
