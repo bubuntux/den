@@ -74,6 +74,7 @@ in
       {
         key = "den:homeManager.bundle-desktop";
         imports = with self.modules.homeManager; [
+          cleanup
           mpv
           templates
           tidal-hifi
