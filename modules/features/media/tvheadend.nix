@@ -61,26 +61,8 @@
           vpnNamespace = "tvh-${region}";
           socketDir = "/run/${unitName}";
           socketPath = "${socketDir}/streamlink.sock";
-          wrapper = pkgs.writeScriptBin unitName ''
-            #!${pkgs.python3}/bin/python3
-            import os
-            import signal
-            import socket
-            import sys
-
-            signal.signal(signal.SIGPIPE, signal.SIG_DFL)
-
-            sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-            sock.connect("${socketPath}")
-            sock.sendall(b"".join(arg.encode() + b"\0" for arg in sys.argv[1:]))
-            sock.shutdown(socket.SHUT_WR)
-
-            buf = memoryview(bytearray(65536))
-            while n := sock.recv_into(buf):
-                view = buf[:n]
-                while view:
-                    written = os.write(1, view)
-                    view = view[written:]
+          wrapper = pkgs.writeShellScriptBin unitName ''
+            exec ${pkgs.python3}/bin/python3 ${./_streamlink-vpn-client.py} ${socketPath} "$@"
           '';
         in
         {
