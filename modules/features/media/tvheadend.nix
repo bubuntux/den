@@ -23,12 +23,16 @@
       # individual files because environment.etc leaves a dangling /etc/static
       # symlink inside the container.
       # Cap ffmpeg's per-input probe on DASH named pipes (defaults to 5s/5MB)
-      # so cold tunes beat ExoPlayer's 15s live.m3u8 timeout.
+      # so cold tunes beat ExoPlayer's 15s live.m3u8 timeout. Omit +nobuffer:
+      # it discards probed packets, dropping the first segment's IDR keyframe
+      # and delaying video by one GOP (~2s) right onto Jellyfin's 2s probe cap.
       streamlinkFfmpeg = pkgs.writeShellScript "streamlink-ffmpeg" ''
         args=()
         for arg in "$@"; do
           if [[ "$arg" == "-i" ]]; then
-            args+=(-fflags +nobuffer -analyzeduration 500000 -probesize 500000)
+            args+=(-analyzeduration 500000 -probesize 500000)
+          elif [[ "$arg" == "-f" ]]; then
+            args+=(-mpegts_flags +resend_headers)
           fi
           args+=("$arg")
         done
