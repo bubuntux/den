@@ -125,6 +125,11 @@
           extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
         };
 
+        xdg.terminal-exec = {
+          enable = true;
+          settings = lib.mapAttrs (_: _: [ config.den.session.terminalDesktop ]) config.den.session.anchors;
+        };
+
         # Overrides the system entry, which is NotShowIn=GNOME;KDE and so would
         # autostart here. See AGENTS.md, "XDG autostart".
         xdg.configFile."autostart/ibus-daemon.desktop".text = ''

@@ -546,8 +546,14 @@
       # foot reaches its server through footclient; ghostty is spawned
       # directly. Keyed by module name, which is what the option takes.
       terminalExpected = {
-        foot = "footclient";
-        ghostty = "ghostty";
+        foot = {
+          cmd = "footclient";
+          desktop = "org.codeberg.dnkl.footclient.desktop";
+        };
+        ghostty = {
+          cmd = "ghostty";
+          desktop = "com.mitchellh.ghostty.desktop";
+        };
       };
 
       # One probe per terminal, bound once: each is a whole NixOS plus Home
@@ -571,20 +577,32 @@
             name:
             let
               hm = terminalHomes.${name};
+              expected = terminalExpected.${name};
               other = if name == "foot" then "ghostty" else "foot";
               enabled = t: hm.programs.${t}.enable or false;
               spawned = hm.wayland.windowManager.sway.config.terminal;
+              terminalsList = hm.xdg.configFile."sway-xdg-terminals.list".text or null;
+              ucaXml = hm.xdg.configFile."Thunar/uca.xml".text or null;
             in
             lib.optional (
               !enabled name
             ) "programs.${name}.enable is false when den.desktop.terminal = \"${name}\""
             ++ lib.optional (enabled other) "programs.${other} is installed even though den.desktop.terminal = \"${name}\""
-            ++
-              lib.optional (spawned != terminalExpected.${name})
-                "sway spawns ${spawned} when den.desktop.terminal = \"${name}\", expected ${terminalExpected.${name}}"
             ++ lib.optional (
-              !lib.hasInfix "-terminal ${terminalExpected.${name}} " hm.wayland.windowManager.sway.config.menu
-            ) "the rofi launcher does not pass -terminal ${terminalExpected.${name}}";
+              spawned != expected.cmd
+            ) "sway spawns ${spawned} when den.desktop.terminal = \"${name}\", expected ${expected.cmd}"
+            ++ lib.optional (
+              !lib.hasInfix "-terminal ${expected.cmd} " hm.wayland.windowManager.sway.config.menu
+            ) "the rofi launcher does not pass -terminal ${expected.cmd}"
+            ++ lib.optional (
+              !(hm.xdg.terminal-exec.enable or false)
+            ) "xdg.terminal-exec is not enabled when den.desktop.terminal = \"${name}\""
+            ++
+              lib.optional (terminalsList == null || !lib.hasInfix expected.desktop terminalsList)
+                "sway-xdg-terminals.list does not list ${expected.desktop} when den.desktop.terminal = \"${name}\""
+            ++ lib.optional (
+              ucaXml == null || !lib.hasInfix "xdg-terminal-exec --dir=%f" ucaXml
+            ) "Thunar/uca.xml does not invoke xdg-terminal-exec --dir=%f";
 
           # The server is a companion like any other: it must follow the shared
           # session target, not graphical-session.target, or a GNOME login in

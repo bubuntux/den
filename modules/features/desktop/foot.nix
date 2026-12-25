@@ -7,6 +7,7 @@
     imports = [ self.modules.homeManager.session-options ];
 
     den.session.terminal = "footclient";
+    den.session.terminalDesktop = "org.codeberg.dnkl.footclient.desktop";
 
     programs.foot = {
       enable = true;

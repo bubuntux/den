@@ -38,17 +38,35 @@
         key = "den:homeManager.thunar";
         imports = [ self.modules.homeManager.session-options ];
 
-        xdg.configFile = lib.mapAttrs' (
-          desktop: _:
-          lib.nameValuePair "${desktop}-mimeapps.list" {
-            text = lib.generators.toINI { } {
-              "Default Applications" = {
-                "inode/directory" = "thunar.desktop";
-                "x-scheme-handler/file" = "thunar.desktop";
+        xdg.configFile =
+          lib.mapAttrs' (
+            desktop: _:
+            lib.nameValuePair "${desktop}-mimeapps.list" {
+              text = lib.generators.toINI { } {
+                "Default Applications" = {
+                  "inode/directory" = "thunar.desktop";
+                  "x-scheme-handler/file" = "thunar.desktop";
+                };
               };
-            };
-          }
-        ) config.den.session.anchors;
+            }
+          ) config.den.session.anchors
+          // {
+            "Thunar/uca.xml".text = ''
+              <?xml version="1.0" encoding="UTF-8"?>
+              <actions>
+                <action>
+                  <icon>utilities-terminal</icon>
+                  <name>Open Terminal Here</name>
+                  <unique-id>1369297223744670-1</unique-id>
+                  <command>xdg-terminal-exec --dir=%f</command>
+                  <description>Open terminal in the current directory</description>
+                  <patterns>*</patterns>
+                  <startup-notify/>
+                  <directories/>
+                </action>
+              </actions>
+            '';
+          };
       };
   };
 }

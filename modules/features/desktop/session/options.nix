@@ -91,6 +91,16 @@ _: {
           '';
         };
 
+        terminalDesktop = lib.mkOption {
+          type = lib.types.str;
+          example = "com.mitchellh.ghostty.desktop";
+          description = ''
+            Desktop file ID of the chosen terminal for xdg-terminal-exec.
+            Deliberately has no default so a terminal module that forgets to
+            set it fails evaluation.
+          '';
+        };
+
         wallpaper = lib.mkOption {
           type = lib.types.path;
           default = pkgs.nixos-artwork.wallpapers.binary-black.gnomeFilePath;

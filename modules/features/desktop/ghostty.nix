@@ -7,6 +7,7 @@
     imports = [ self.modules.homeManager.session-options ];
 
     den.session.terminal = "ghostty";
+    den.session.terminalDesktop = "com.mitchellh.ghostty.desktop";
 
     programs.ghostty = {
       enable = true;
