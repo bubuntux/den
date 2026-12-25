@@ -40,7 +40,7 @@
       '';
       # TVheadend pipe:// muxes read MPEG-TS on stdout; streamlink's ffmpegmux
       # defaults to matroska for DASH streams, which tvheadend drops as no input.
-      streamlinkArgs = "--stdout --ffmpeg-fout mpegts --ffmpeg-ffmpeg ${streamlinkFfmpeg} --ffmpeg-no-validation --dash-manifest-reload-attempts 5 --stream-segment-threads 2 --retry-open 3 --default-stream 720p,480p,best";
+      streamlinkArgs = "--stdout --ffmpeg-fout mpegts --ffmpeg-ffmpeg ${streamlinkFfmpeg} --ffmpeg-no-validation --dash-manifest-reload-attempts 5 --stream-segmented-queue-deadline 10 --stream-segment-threads 2 --retry-open 3 --default-stream 720p,480p,best";
       streamlinkDirect = pkgs.writeShellScriptBin "streamlink" ''
         exec ${pkgs.streamlink}/bin/streamlink \
           ${streamlinkArgs} \
@@ -113,6 +113,8 @@
               ];
               MemoryHigh = "256M";
               MemoryMax = "512M";
+              CPUWeight = 150;
+              IOWeight = 150;
             };
           };
         };
