@@ -100,44 +100,49 @@ def main():
             flush_gate(pat_pkt, pmt_pkt, None, pending)
             return
         pending.extend(chunk)
-        while len(pending) >= 188:
-            if pending[0] != 0x47:
-                sync = pending.find(b"\x47")
-                if sync < 0:
-                    dropped += len(pending)
-                    pending.clear()
-                    break
-                dropped += sync
-                del pending[:sync]
-                if len(pending) < 188:
-                    break
-            pkt = bytes(pending[:188])
-            del pending[:188]
-            pid = ((pkt[1] & 0x1F) << 8) | pkt[2]
-            if pid == 0x0000:
-                pat_pkt = pkt
-                parsed = parse_pat(pkt)
-                if parsed is not None:
-                    pmt_pid = parsed
-            elif pmt_pid is not None and pid == pmt_pid:
-                pmt_pkt = pkt
-                parsed = parse_pmt(pkt)
-                if parsed is not None:
-                    video_pids = parsed
-                    if not video_pids:
-                        flush_gate(pat_pkt, pmt_pkt, None, pending)
-                        gated = False
+        off = 0
+        n = len(pending)
+        with memoryview(pending) as mv:
+            while n - off >= 188:
+                if pending[off] != 0x47:
+                    sync = pending.find(b"\x47", off)
+                    if sync < 0:
+                        dropped += n - off
+                        off = n
                         break
-            elif video_pids and pid in video_pids:
-                flush_gate(pat_pkt, pmt_pkt, pkt, pending)
-                gated = False
-                break
-            else:
-                dropped += 188
-                if dropped > MAX_DROPPED_BYTES:
-                    flush_gate(pat_pkt, pmt_pkt, pkt, pending)
+                    dropped += sync - off
+                    off = sync
+                    if n - off < 188:
+                        break
+                pkt = mv[off : off + 188]
+                off += 188
+                pid = ((pkt[1] & 0x1F) << 8) | pkt[2]
+                if pid == 0x0000:
+                    pat_pkt = bytes(pkt)
+                    parsed = parse_pat(pkt)
+                    if parsed is not None:
+                        pmt_pid = parsed
+                elif pmt_pid is not None and pid == pmt_pid:
+                    pmt_pkt = bytes(pkt)
+                    parsed = parse_pmt(pkt)
+                    if parsed is not None:
+                        video_pids = parsed
+                        if not video_pids:
+                            flush_gate(pat_pkt, pmt_pkt, None, mv[off:])
+                            gated = False
+                            break
+                elif video_pids and pid in video_pids and (pkt[1] & 0x40):
+                    flush_gate(pat_pkt, pmt_pkt, pkt, mv[off:])
                     gated = False
                     break
+                else:
+                    dropped += 188
+                    if dropped > MAX_DROPPED_BYTES:
+                        flush_gate(pat_pkt, pmt_pkt, pkt, mv[off:])
+                        gated = False
+                        break
+        if gated and off:
+            del pending[:off]
 
     buf = memoryview(bytearray(65536))
     while n := sock.recv_into(buf):
