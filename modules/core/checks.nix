@@ -617,8 +617,15 @@
                 "foot.service should be WantedBy den-session.target only (got ${
                   lib.generators.toPretty { } (unit.Install.WantedBy or [ ])
                 })";
+
+          ghosttyDesktop =
+            let
+              entry = terminalHomes.ghostty.xdg.desktopEntries."com.mitchellh.ghostty" or null;
+            in
+            lib.optional (entry == null || entry.exec != "ghostty")
+              "com.mitchellh.ghostty desktop entry must use exec = \"ghostty\" (not --gtk-single-instance=true)";
         in
-        lib.concatMap check (lib.attrNames terminalExpected) ++ footServer;
+        lib.concatMap check (lib.attrNames terminalExpected) ++ footServer ++ ghosttyDesktop;
 
       # --- unit shape --------------------------------------------------------
       #

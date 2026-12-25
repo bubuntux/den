@@ -9,6 +9,34 @@
     den.session.terminal = "ghostty";
     den.session.terminalDesktop = "com.mitchellh.ghostty.desktop";
 
+    # Upstream's desktop entry passes --gtk-single-instance=true, which forwards
+    # to the running process and drops --working-directory from xdg-terminal-exec.
+    # Leaving it to Ghostty's default (detect) keeps single-instance for plain
+    # launches while spawning a fresh instance whenever CLI args are passed.
+    xdg.desktopEntries."com.mitchellh.ghostty" = {
+      name = "Ghostty";
+      comment = "A terminal emulator";
+      exec = "ghostty";
+      icon = "com.mitchellh.ghostty";
+      categories = [
+        "System"
+        "TerminalEmulator"
+      ];
+      startupNotify = true;
+      terminal = false;
+      settings = {
+        TryExec = "ghostty";
+        Keywords = "terminal;tty;pty;";
+        StartupWMClass = "com.mitchellh.ghostty";
+        X-GNOME-UsesNotifications = "true";
+        X-TerminalArgExec = "-e";
+        X-TerminalArgTitle = "--title=";
+        X-TerminalArgAppId = "--class=";
+        X-TerminalArgDir = "--working-directory=";
+        X-TerminalArgHold = "--wait-after-command";
+      };
+    };
+
     programs.ghostty = {
       enable = true;
 
