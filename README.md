@@ -129,9 +129,6 @@ home-manager switch --flake github:bubuntux/den#<user> --refresh
 ### Development
 
 ```bash
-# Test a host in a QEMU VM
-nix run .#<hostname>-vm
-
 # Build a host without applying it
 nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 

@@ -68,13 +68,5 @@
           flush_interval -1
         '';
       };
-
-      virtualisation.vmVariant.virtualisation.forwardPorts = [
-        {
-          from = "host";
-          host.port = port;
-          guest.port = port;
-        }
-      ];
     };
 }

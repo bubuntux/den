@@ -29,9 +29,6 @@ sudo nixos-rebuild switch --flake .
 # Build a specific host without applying
 nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 
-# Test a host in QEMU VM (e.g., katara)
-nix run .#katara-vm
-
 # Validate: formatting plus the desktop, session-anchor, terminal-choice,
 # unit-shape, module-keys, ironbar-config, ghostty-config and media
 # checks. Near enough evaluation-only (~1.5 min: twenty-one NixOS evaluations,
@@ -109,7 +106,7 @@ Note the direction of two edges that are easy to get backwards: **users are impo
 - **`modules/hosts/`**: Per-machine configurations that select profiles and set hardware options. Hosts with more than a screenful of config become a directory whose files all contribute to `flake.modules.nixos.<host>` (see **Host Layout** below).
 - **`modules/users/`**: User account definitions bridging NixOS and Home Manager; imported by profiles (or hosts).
 - **`modules/hardware/`**: Device and hardware configurations (e.g., `audio`, `bluetooth`, `printing`, `dell-precision-5690`).
-- **`modules/core/`**: Core flake infrastructure (`dendritic.nix`, `home-manager.nix`, `host-vm.nix`, `shell.nix`, `treefmt.nix`, `tests.nix`).
+- **`modules/core/`**: Core flake infrastructure (`dendritic.nix`, `home-manager.nix`, `shell.nix`, `treefmt.nix`, `tests.nix`).
 - **`pkgs/`**: Custom package derivations not in nixpkgs.
 
 Features, bundles, and profiles can define both a `nixos` and a `homeManager` module in the same file, grouped under one `flake.modules` block. User modules define both a nixos module (account, groups) and a homeManager module (packages, programs), wiring them together internally via `home-manager.users.<name>`.
@@ -209,7 +206,7 @@ Import-tree already gives file-granular opt-in, so a module's *existence* is the
 - **Registry pattern**: when N modules need the same integration, declare an option registry and let each contribute its own entry, so neither side enumerates the other. Two examples to follow:
 
   - `services.reverse-proxy.routes` (`features/network/reverse-proxy.nix`) — each service declares its own route; Caddy stays unaware of which backends exist.
-  - `den.media.services` (`features/media/registry.nix`) — generates the media-group membership, umask, mount dependencies, cgroup caps, VM port forward and `.wg` alias that all eight NAS services used to hand-write.
+  - `den.media.services` (`features/media/registry.nix`) — generates the media-group membership, umask, mount dependencies, cgroup caps and `.wg` alias that all eight NAS services used to hand-write.
   - `den.desktop.sessionAnchors` / `den.session.anchors` — each session declares the unit that means it is running; the companion modules and the gates read the set without either side listing session names. See **Desktop Environments and Login Managers**.
 
   Keep a registry to *boilerplate*. Anything genuinely specific to one consumer stays in that consumer's file; a registry that grows a special case per service has stopped earning its keep.

@@ -317,47 +317,6 @@
             labels.type = "caddy";
           }
         ];
-
-        # Ephemeral VM state would re-issue certs every boot and burn the Let's
-        # Encrypt rate limit, so use Caddy's internal CA and forward 80/443 to
-        # unprivileged host ports. Everything else matches production.
-        #
-        # Pair with /etc/hosts on the host:
-        #   127.0.0.1 sonarr.<BASE_DOMAIN> jellyfin.<BASE_DOMAIN> ...
-        # then hit https://sonarr.<BASE_DOMAIN>:1443
-        virtualisation.vmVariant = {
-          virtualisation.forwardPorts = [
-            {
-              from = "host";
-              host.port = 18080;
-              guest.port = 80;
-            }
-            {
-              from = "host";
-              host.port = 1443;
-              guest.port = 443;
-            }
-          ];
-
-          # HSTS intentionally dropped: with the internal CA, sending it
-          # would pollute browser HSTS state for the real domain.
-          services.caddy.virtualHosts."*.{$BASE_DOMAIN}".extraConfig = lib.mkForce ''
-            tls internal
-
-            crowdsec
-
-            encode zstd gzip
-
-            header {
-              X-Content-Type-Options "nosniff"
-              X-Frame-Options "SAMEORIGIN"
-              Referrer-Policy "strict-origin-when-cross-origin"
-            }
-
-            ${routes}
-            respond "Not found" 404
-          '';
-        };
       };
     };
 }

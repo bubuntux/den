@@ -98,8 +98,6 @@
         # podman feature) because the toolkit asserts that nvidia drivers are
         # actually present -- enabling it unconditionally on every podman host
         # breaks any non-NVIDIA host (e.g. appa, which only has an Intel iGPU).
-        # The QEMU vmVariant has no GPU to passthrough, so the same assertion
-        # would trip there; disable it via the vmVariant override below.
         nvidia-container-toolkit.enable = lib.mkDefault true;
 
         nvidia = {
@@ -131,14 +129,6 @@
       security.pam.services = {
         sudo.fprintAuth = true;
         sudo-i.fprintAuth = true;
-      };
-
-      # No real GPU inside QEMU, so the nvidia-container-toolkit assertion
-      # ("requires nvidia drivers") fires when the host's vmVariant is
-      # evaluated as part of `nix flake check`. Force-off in the vmVariant.
-      virtualisation.vmVariant.hardware = {
-        nvidia-container-toolkit.enable = lib.mkForce false;
-        nvidia.dynamicBoost.enable = lib.mkForce false;
       };
 
       # Off the boot critical path (~5.4s): podman-immich-ml pulls it in on

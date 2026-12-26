@@ -744,7 +744,6 @@
             route = c.services.reverse-proxy.routes.${name} or null;
             ns = if s.namespace == null then null else c.vpnNamespaces.${s.namespace};
             addr = if s.inNamespace then ns.namespaceAddress else ns.bridgeAddress;
-            forwarded = map (f: f.guest.port) c.virtualisation.vmVariant.virtualisation.forwardPorts;
           in
           lib.optional (
             s.mediaGroup && s.user != null && !lib.elem "media" c.users.users.${s.user}.extraGroups
@@ -777,9 +776,6 @@
           ++ lib.optional (
             s.namespace != null && !lib.elem "${name}.wg" (c.networking.hosts.${addr} or [ ])
           ) "${name}: ${name}.wg alias missing at ${addr}"
-          ++ lib.optional (
-            !lib.elem s.port forwarded
-          ) "${name}: port ${toString s.port} is not forwarded in the VM build"
         ) (lib.attrNames svc);
 
       # --- module keys -------------------------------------------------------

@@ -138,9 +138,5 @@
           touch "$enrolled"
         '';
       };
-
-      # /etc is ephemeral in the VM, so the enrolled marker never survives and
-      # every run would leave a pending request on app.crowdsec.net.
-      virtualisation.vmVariant.systemd.services.crowdsec-online-setup.enable = false;
     };
 }

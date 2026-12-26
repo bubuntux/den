@@ -92,13 +92,5 @@
           CPUQuota = "100%";
         };
       };
-
-      virtualisation.vmVariant.virtualisation.forwardPorts = [
-        {
-          from = "host";
-          host.port = guiPort;
-          guest.port = guiPort;
-        }
-      ];
     };
 }

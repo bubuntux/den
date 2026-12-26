@@ -159,9 +159,5 @@
         ip saddr { ${lib.concatStringsSep ", " self.lib.lan.ipv4} } tcp dport ${toString port} accept
         ip6 saddr { ${lib.concatStringsSep ", " self.lib.lan.ipv6} } tcp dport ${toString port} accept
       '';
-
-      virtualisation.vmVariant.virtualisation.oci-containers.containers.immich-ml.extraOptions =
-        lib.mkForce
-          [ ];
     };
 }

@@ -2,11 +2,10 @@
 {
   flake.modules.nixos.jellyfin =
     { pkgs, ... }:
-    # Upstream services.jellyfin module has no port option; these are the
-    # hard-coded HTTP/HTTPS ports baked into the Jellyfin binary.
+    # Upstream services.jellyfin module has no port option; this is the
+    # hard-coded HTTP port baked into the Jellyfin binary.
     let
       port = 8096;
-      httpsPort = 8920;
     in
     {
       key = "den:nixos.jellyfin";
@@ -58,7 +57,6 @@
 
       den.media.services.jellyfin = {
         inherit port;
-        extraVmPorts = [ httpsPort ];
         umask = "0002";
         # 4K VA-API transcodes pin ~700 MB of unevictable GEM/shmem buffers on
         # top of Jellyfin's own heap; MemoryHigh must sit comfortably above both
@@ -102,9 +100,5 @@
           flush_interval -1
         '';
       };
-
-      # Jellyfin 10.10+ refuses to start with <2 GiB free at its data dir.
-      # In production the data lives on /mnt/data; in the VM it falls back to /.
-      virtualisation.vmVariant.virtualisation.diskSize = 4096;
     };
 }

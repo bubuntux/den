@@ -1,7 +1,7 @@
 { self, ... }:
 {
   # Boilerplate every media service repeats: media-group membership, umask,
-  # mount dependencies, cgroup caps, the VM port forward and the .wg alias.
+  # mount dependencies, cgroup caps and the .wg alias.
   # Modelled on services.reverse-proxy.routes -- each service declares its own
   # entry and neither side enumerates the other.
   #
@@ -59,13 +59,7 @@
 
                 port = lib.mkOption {
                   type = lib.types.port;
-                  description = "Primary HTTP port: proxied, and forwarded in the VM build.";
-                };
-
-                extraVmPorts = lib.mkOption {
-                  type = lib.types.listOf lib.types.port;
-                  default = [ ];
-                  description = "Further ports to forward in the VM build only.";
+                  description = "Primary HTTP port, proxied when proxy is enabled.";
                 };
 
                 mediaGroup = lib.mkOption {
@@ -236,15 +230,6 @@
             }
           ) (lib.filter ({ service, ... }: service.proxy) named)
         );
-
-        virtualisation.vmVariant.virtualisation.forwardPorts = lib.concatMap (
-          s:
-          map (p: {
-            from = "host";
-            host.port = p;
-            guest.port = p;
-          }) ([ s.port ] ++ s.extraVmPorts)
-        ) enabled;
       };
     };
 }
