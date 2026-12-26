@@ -10,10 +10,6 @@
 # bound to den-session.target would share them, at the cost of changing how a
 # working session starts them.
 pkgs: [
-  # Clipboard manager
-  {
-    command = "${pkgs.wl-clipboard}/bin/wl-paste -t text --no-newline --watch ${pkgs.clipman}/bin/clipman store --no-persist --max-items=1000";
-  }
   # PolicyKit agent
   {
     command = "${pkgs.lxqt.lxqt-policykit}/bin/lxqt-policykit-agent";

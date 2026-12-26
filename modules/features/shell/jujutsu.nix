@@ -3,7 +3,10 @@
     { pkgs, ... }:
     {
       key = "den:homeManager.jujutsu";
-      home.packages = [ pkgs.jj-starship ];
+      home.packages = with pkgs; [
+        jj-starship
+        jjui
+      ];
 
       programs.jujutsu = {
         enable = true;

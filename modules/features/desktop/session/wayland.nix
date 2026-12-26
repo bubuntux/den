@@ -77,13 +77,37 @@
           settings.default-timeout = 5000;
         };
 
-        programs.rofi = {
+        programs.fuzzel = {
           enable = true;
-          theme = "Arc-Dark";
-          package = pkgs.rofi;
           settings = {
-            show-icons = true;
+            main = {
+              font = "JetBrainsMono Nerd Font:size=12";
+              terminal = "${pkgs.xdg-terminal-exec}/bin/xdg-terminal-exec";
+            };
+            colors = {
+              background = "1e1e2eee";
+              text = "cdd6f4ff";
+              prompt = "bac2deff";
+              placeholder = "7f849cff";
+              input = "cdd6f4ff";
+              match = "89b4faff";
+              selection = "313244ff";
+              selection-text = "cdd6f4ff";
+              selection-match = "89b4faff";
+              counter = "7f849cff";
+              border = "89b4faff";
+            };
+            border = {
+              width = 2;
+              radius = 8;
+            };
           };
+        };
+
+        services.cliphist = {
+          enable = true;
+          allowImages = true;
+          systemdTargets = [ sessionTarget ];
         };
 
         # Night value shared with GNOME's Night Light (night-light.nix) so a
@@ -159,7 +183,6 @@
         # Deliberately no xdg.userDirs.desktop override: it is home-wide, and
         # dropping ~/Desktop for Sway would drop it for GNOME in the same home.
         home.packages = with pkgs; [
-          clipman
           mako
           slurp
           warpd
@@ -168,7 +191,6 @@
           wdisplays
           playerctl
           brightnessctl
-          pulseaudio
           lxqt.lxqt-policykit
           xarchiver # GUI archive manager
         ];

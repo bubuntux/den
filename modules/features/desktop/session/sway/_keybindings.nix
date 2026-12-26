@@ -2,7 +2,7 @@
 # This file returns a function that takes pkgs, mod, the terminal command and
 # the launcher command, then returns keybindings
 # It's imported by default.nix, not as a flake-parts module
-pkgs: mod: terminal: menu: {
+pkgs: mod: terminal: menu: windowSwitcher: {
   # Terminal
   "${mod}+Return" = "exec ${terminal}";
 
@@ -85,11 +85,12 @@ pkgs: mod: terminal: menu: {
   "${mod}+Pause" = "mode passthrough";
 
   # Window switcher and sticky
-  "${mod}+Tab" = "exec rofi -show window";
+  "${mod}+Tab" = "exec ${windowSwitcher}/bin/sway-window-switcher";
   "${mod}+Ctrl+s" = "sticky toggle";
 
   # Clipboard history
-  "Ctrl+Alt+h" = "exec clipman pick -t rofi --max-items=1000";
+  "Ctrl+Alt+h" =
+    "exec ${pkgs.bash}/bin/sh -c '${pkgs.cliphist}/bin/cliphist list | ${pkgs.fuzzel}/bin/fuzzel --dmenu --prompt \"Clipboard: \" | ${pkgs.cliphist}/bin/cliphist decode | ${pkgs.wl-clipboard}/bin/wl-copy'";
 
   # Media keys
   "--locked XF86AudioPlay" = "exec ${pkgs.playerctl}/bin/playerctl play-pause";
@@ -102,12 +103,13 @@ pkgs: mod: terminal: menu: {
 
   # Volume keys
   "--locked XF86AudioRaiseVolume" =
-    "exec ${pkgs.pulseaudio}/bin/pactl set-sink-volume @DEFAULT_SINK@ +5%";
+    "exec ${pkgs.wireplumber}/bin/wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 5%+";
   "--locked XF86AudioLowerVolume" =
-    "exec ${pkgs.pulseaudio}/bin/pactl set-sink-volume @DEFAULT_SINK@ -5%";
-  "--locked XF86AudioMute" = "exec ${pkgs.pulseaudio}/bin/pactl set-sink-mute @DEFAULT_SINK@ toggle";
+    "exec ${pkgs.wireplumber}/bin/wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-";
+  "--locked XF86AudioMute" =
+    "exec ${pkgs.wireplumber}/bin/wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
   "--locked XF86AudioMicMute" =
-    "exec ${pkgs.pulseaudio}/bin/pactl set-source-mute @DEFAULT_SOURCE@ toggle";
+    "exec ${pkgs.wireplumber}/bin/wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
 
   # Brightness keys
   "XF86MonBrightnessDown" = "exec ${pkgs.brightnessctl}/bin/brightnessctl set 5%-";

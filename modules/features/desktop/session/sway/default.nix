@@ -20,10 +20,42 @@ in
       let
         # Whichever terminal the host picked, named by its own module.
         terminal = config.den.session.terminal;
-        menu = "rofi -terminal ${terminal} -show combi -combi-modes drun#run -modes combi";
+        menu = "${pkgs.fuzzel}/bin/fuzzel";
+
+        windowSwitcher = pkgs.writeShellApplication {
+          name = "sway-window-switcher";
+          runtimeInputs = with pkgs; [
+            sway
+            jq
+            fuzzel
+          ];
+          text = ''
+            ids=()
+            labels=()
+
+            while IFS=$'\t' read -r id label; do
+              ids+=("$id")
+              labels+=("$label")
+            done < <(swaymsg -t get_tree | jq -r '
+              recurse(.nodes[]?, .floating_nodes[]?)
+              | select(.type == "con" and .name != null and (.app_id != null or .window_properties != null))
+              | [ (.id | tostring), ((.app_id // .window_properties.class // "?") + " — " + .name) ]
+              | @tsv')
+
+            if [ ''${#labels[@]} -eq 0 ]; then
+              exit 0
+            fi
+
+            idx=$(printf '%s\n' "''${labels[@]}" \
+              | fuzzel --dmenu --index --only-match --prompt "Window: ") || exit 0
+            [ -z "$idx" ] && exit 0
+
+            swaymsg "[con_id=''${ids[$idx]}] focus"
+          '';
+        };
 
         # Import configuration fragments (curried functions, underscore prefix to avoid import-tree)
-        keybindings = import ./_keybindings.nix pkgs mod terminal menu;
+        keybindings = import ./_keybindings.nix pkgs mod terminal menu windowSwitcher;
         rules = import ./_rules.nix;
         modes = import ./_modes.nix pkgs mod;
         startupCommands = import ./_startup.nix pkgs;
@@ -178,7 +210,7 @@ in
             sway
             jq
             lswt
-            rofi
+            fuzzel
           ];
           text = ''
             tokens=()
@@ -214,10 +246,8 @@ in
               exit 0
             fi
 
-            # -format i => rofi prints the selected row index; -no-custom blocks
-            # free-text entries. Empty output / non-zero exit == user cancelled.
             idx=$(printf '%s\n' "''${labels[@]}" \
-              | rofi -dmenu -i -no-custom -format i -p "Share") || exit 0
+              | fuzzel --dmenu --index --only-match --prompt "Share: ") || exit 0
             [ -z "$idx" ] && exit 0
 
             printf '%s\n' "''${tokens[$idx]}"

@@ -592,8 +592,8 @@
               spawned != expected.cmd
             ) "sway spawns ${spawned} when den.desktop.terminal = \"${name}\", expected ${expected.cmd}"
             ++ lib.optional (
-              !lib.hasInfix "-terminal ${expected.cmd} " hm.wayland.windowManager.sway.config.menu
-            ) "the rofi launcher does not pass -terminal ${expected.cmd}"
+              !lib.hasSuffix "/xdg-terminal-exec" (hm.programs.fuzzel.settings.main.terminal or "")
+            ) "fuzzel does not delegate terminal launches to xdg-terminal-exec"
             ++ lib.optional (
               !(hm.xdg.terminal-exec.enable or false)
             ) "xdg.terminal-exec is not enabled when den.desktop.terminal = \"${name}\""

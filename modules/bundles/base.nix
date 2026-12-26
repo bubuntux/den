@@ -40,9 +40,6 @@
         home.packages = self.lib.supportedPackages pkgs (
           with pkgs;
           [
-            # File manager.
-            ranger
-
             # Process monitoring
             bottom
             htop
@@ -50,9 +47,12 @@
             pv
 
             # Request/parsers
-            httpie
+            xh
             jq
             yq-go
+
+            # Coreutils (Rust, user PATH only)
+            uutils-coreutils-noprefix
 
             # Archives
             ouch
@@ -63,6 +63,11 @@
             zip
           ]
         );
+
+        home.shellAliases = {
+          http = "xh";
+          https = "xhs";
+        };
 
         programs = {
           bash.enable = true;
@@ -88,6 +93,11 @@
           };
 
           starship.enable = true;
+
+          yazi = {
+            enable = true;
+            shellWrapperName = "ranger";
+          };
         };
       };
 
