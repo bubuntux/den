@@ -1,7 +1,12 @@
 { self, ... }:
 {
   flake.modules.nixos.tvheadend =
-    { config, pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     # Dropped from nixpkgs in PR #336395 for want of a maintainer, so this runs
     # the linuxserver image -- the only container on appa. HTTP on 9981;
     # HTSP on 9982 (loopback-only, for the local Jellyfin TVHeadend plugin).
@@ -120,6 +125,33 @@
         };
       streamlinkEs = mkStreamlinkVpn "es";
       streamlinkMx = mkStreamlinkVpn "mx";
+      # Live CDN CNAME points at Fastly's IPv4-only map, where shared VPN IPv4
+      # exits trip 492s; resolve it dynamically to Fastly's dualstack IPv6 map
+      # so each tunnel uses its own IPv6 address without hardcoding IPs.
+      streamlinkEsSiteCustomize = pkgs.writeTextDir "sitecustomize.py" ''
+        import socket
+
+        _orig_getaddrinfo = socket.getaddrinfo
+
+
+        def _getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
+            if host == "atres-live.atresmedia.com":
+                try:
+                    return _orig_getaddrinfo(
+                        "dualstack.atresmedia.map.fastly.net",
+                        port,
+                        socket.AF_INET6,
+                        type,
+                        proto,
+                        flags,
+                    )
+                except socket.gaierror:
+                    pass
+            return _orig_getaddrinfo(host, port, family, type, proto, flags)
+
+
+        socket.getaddrinfo = _getaddrinfo
+      '';
 
       # XMLTV grabber for the Spanish FTA channels; appears in Channel/EPG ->
       # EPG Grabber Modules after a rebuild. The image's own tv_grab_url takes
@@ -277,7 +309,9 @@
             "${streamlinkMx.unitName}.socket"
           ];
         };
-        "${streamlinkEs.unitName}@" = streamlinkEs.service;
+        "${streamlinkEs.unitName}@" = lib.recursiveUpdate streamlinkEs.service {
+          environment.PYTHONPATH = "${streamlinkEsSiteCustomize}";
+        };
         "${streamlinkMx.unitName}@" = streamlinkMx.service;
       };
 
