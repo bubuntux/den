@@ -83,6 +83,8 @@
             main = {
               font = "JetBrainsMono Nerd Font:size=12";
               terminal = "${pkgs.xdg-terminal-exec}/bin/xdg-terminal-exec";
+              width = 80;
+              lines = 15;
             };
             colors = {
               background = "1e1e2eee";
