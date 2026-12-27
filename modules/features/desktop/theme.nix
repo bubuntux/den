@@ -19,7 +19,7 @@
         key = "den:homeManager.theme";
 
         stylix.targets = {
-          # Keep custom Waybar CSS (vendor GPU colors and alert-only red/yellow rules).
+          # Keep custom Waybar CSS (colors are still driven by config.lib.stylix.colors).
           waybar.enable = false;
           # Firefox follows GTK/dconf dark; Stylix's target requires explicit profileNames.
           firefox.enable = false;
@@ -59,8 +59,8 @@
           image = pkgs.nixos-artwork.wallpapers.binary-black.gnomeFilePath;
 
           cursor = {
-            package = pkgs.bibata-cursors;
-            name = "Bibata-Modern-Classic";
+            package = pkgs.phinger-cursors;
+            name = "phinger-cursors-dark";
             size = 24;
           };
 
