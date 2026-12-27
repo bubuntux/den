@@ -112,6 +112,38 @@ in
             output."*".bg = "${config.den.session.wallpaper} fill";
 
             # Style
+            colors = {
+              background = "#1e1e2e";
+              focused = {
+                border = "#89b4fa";
+                background = "#1e1e2e";
+                text = "#cdd6f4";
+                indicator = "#b4befe";
+                childBorder = "#89b4fa";
+              };
+              focusedInactive = {
+                border = "#45475a";
+                background = "#1e1e2e";
+                text = "#cdd6f4";
+                indicator = "#45475a";
+                childBorder = "#45475a";
+              };
+              unfocused = {
+                border = "#313244";
+                background = "#1e1e2e";
+                text = "#a6adc8";
+                indicator = "#313244";
+                childBorder = "#313244";
+              };
+              urgent = {
+                border = "#f38ba8";
+                background = "#1e1e2e";
+                text = "#f38ba8";
+                indicator = "#f38ba8";
+                childBorder = "#f38ba8";
+              };
+            };
+
             window = {
               border = 3;
               titlebar = false;
@@ -302,7 +334,7 @@ in
               export WLR_NO_HARDWARE_CURSORS=1
             '';
             extraPackages = with pkgs; [
-              swaylock
+              swaylock-effects
               swayidle
               wl-clipboard
               mako

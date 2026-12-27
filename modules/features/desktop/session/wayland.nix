@@ -13,9 +13,8 @@
         ...
       }:
       let
-        inherit (config.den.session) wallpaper;
         anchors = lib.attrValues config.den.session.anchors;
-        swaylock = "${pkgs.swaylock}/bin/swaylock";
+        swaylock = "${config.programs.swaylock.package}/bin/swaylock";
 
         # One name for the companions to bind to, since `anchors` is a list and
         # wayland.systemd.target is a single unit.
@@ -52,12 +51,48 @@
           Install.WantedBy = anchors;
         };
 
-        # Every swaylock invocation reads this, so none of them pass an image.
         programs.swaylock = {
           enable = true;
+          package = pkgs.swaylock-effects;
           settings = {
-            image = wallpaper;
-            scaling = "fill";
+            screenshots = true;
+            clock = true;
+            indicator = true;
+            indicator-radius = 100;
+            indicator-thickness = 7;
+            effect-blur = "7x5";
+            effect-vignette = "0.5:0.5";
+            fade-in = 0.2;
+            font = "JetBrainsMono Nerd Font";
+            color = "1e1e2e";
+            bs-hl-color = "f5e0dc";
+            caps-lock-bs-hl-color = "f5e0dc";
+            caps-lock-key-hl-color = "a6e3a1";
+            inside-color = "1e1e2ecc";
+            inside-clear-color = "1e1e2ecc";
+            inside-caps-lock-color = "1e1e2ecc";
+            inside-ver-color = "1e1e2ecc";
+            inside-wrong-color = "1e1e2ecc";
+            key-hl-color = "a6e3a1";
+            layout-bg-color = "00000000";
+            layout-border-color = "00000000";
+            layout-text-color = "cdd6f4";
+            line-color = "00000000";
+            line-clear-color = "00000000";
+            line-caps-lock-color = "00000000";
+            line-ver-color = "00000000";
+            line-wrong-color = "00000000";
+            ring-color = "89b4fa";
+            ring-clear-color = "f5e0dc";
+            ring-caps-lock-color = "fab387";
+            ring-ver-color = "89b4fa";
+            ring-wrong-color = "f38ba8";
+            separator-color = "00000000";
+            text-color = "cdd6f4";
+            text-clear-color = "f5e0dc";
+            text-caps-lock-color = "fab387";
+            text-ver-color = "89b4fa";
+            text-wrong-color = "f38ba8";
           };
         };
 
@@ -74,7 +109,22 @@
 
         services.mako = {
           enable = true;
-          settings.default-timeout = 5000;
+          settings = {
+            default-timeout = 5000;
+            font = "JetBrainsMono Nerd Font 11";
+            background-color = "#1e1e2e";
+            text-color = "#cdd6f4";
+            border-color = "#89b4fa";
+            progress-color = "over #313244";
+            border-size = 2;
+            border-radius = 8;
+            padding = "12";
+            margin = "10";
+            "urgency=high" = {
+              border-color = "#f38ba8";
+              default-timeout = 0;
+            };
+          };
         };
 
         programs.fuzzel = {

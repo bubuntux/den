@@ -7,12 +7,17 @@
   flake.modules = {
     homeManager.theme =
       { pkgs, ... }:
+      let
+        kvantumTheme = pkgs.catppuccin-kvantum.override {
+          accent = "blue";
+          variant = "mocha";
+        };
+      in
       {
         key = "den:homeManager.theme";
         # GTK theme
         gtk = {
           enable = true;
-          cursorTheme.name = "Adwaita";
           theme = {
             package = pkgs.gnome-themes-extra;
             name = "Adwaita-dark";
@@ -27,10 +32,11 @@
           gtk4.theme = null;
         };
 
-        # Cursor theme
+        # Cursor theme (also configures GTK cursorTheme via gtk.enable)
         home.pointerCursor = {
-          name = "Vanilla-DMZ";
-          package = pkgs.vanilla-dmz;
+          name = "Bibata-Modern-Classic";
+          package = pkgs.bibata-cursors;
+          size = 24;
           enable = true;
           gtk.enable = true;
         };
@@ -45,16 +51,19 @@
           };
         };
 
-        # Qt theme
+        # Qt theme (Kvantum + Catppuccin Mocha Blue)
         qt = {
           enable = true;
-          platformTheme = {
-            name = "gtk3";
-          };
-          style = {
-            package = pkgs.adwaita-qt;
-            name = "adwaita-dark";
-          };
+          platformTheme.name = "gtk3";
+          style.name = "kvantum";
+        };
+
+        xdg.configFile = {
+          "Kvantum/kvantum.kvconfig".text = ''
+            [General]
+            theme=catppuccin-mocha-blue
+          '';
+          "Kvantum/catppuccin-mocha-blue".source = "${kvantumTheme}/share/Kvantum/catppuccin-mocha-blue";
         };
       };
 
