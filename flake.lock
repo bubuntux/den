@@ -669,11 +669,11 @@
     },
     "vpn-confinement": {
       "locked": {
-        "lastModified": 1798375258,
-        "narHash": "sha256-sMYmjeixqP5YkNq7a9ym1nTHQmkiAaZlLPvaRCATDt4=",
+        "lastModified": 1798378320,
+        "narHash": "sha256-FC86jfWhga9sSBKYjSecCTf+Koj5KtEgjXy8jbNMdlU=",
         "owner": "Maroka-chan",
         "repo": "VPN-Confinement",
-        "rev": "f5ae04518f60f553a7989d0ec264648b6df70129",
+        "rev": "49324cce21b595b77c0ab316b0beea7f991a7e95",
         "type": "github"
       },
       "original": {
