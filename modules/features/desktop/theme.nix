@@ -13,18 +13,25 @@
   # stylix.nixosModules.stylix automatically injects its Home Manager module
   # and propagates colors, fonts, cursor, and opacity to every user.
   flake.modules = {
-    homeManager.theme = {
-      key = "den:homeManager.theme";
+    homeManager.theme =
+      { config, lib, ... }:
+      {
+        key = "den:homeManager.theme";
 
-      stylix.targets = {
-        # Keep custom Waybar CSS (vendor GPU colors and alert-only red/yellow rules).
-        waybar.enable = false;
-        # Firefox follows GTK/dconf dark; Stylix's target requires explicit profileNames.
-        firefox.enable = false;
-        # Neovim keeps its own onedark theme so standalone packages.neovim matches.
-        nixvim.enable = false;
+        stylix.targets = {
+          # Keep custom Waybar CSS (vendor GPU colors and alert-only red/yellow rules).
+          waybar.enable = false;
+          # Firefox follows GTK/dconf dark; Stylix's target requires explicit profileNames.
+          firefox.enable = false;
+          # Neovim keeps its own onedark theme so standalone packages.neovim matches.
+          nixvim.enable = false;
+        };
+
+        # Stylix maps Sway's split indicator to base0B (green); use base0E
+        # (mauve) so it complements the base0D (blue) focused border.
+        wayland.windowManager.sway.config.colors.focused.indicator =
+          lib.mkForce config.lib.stylix.colors.withHashtag.base0E;
       };
-    };
 
     nixos.theme =
       { pkgs, ... }:
