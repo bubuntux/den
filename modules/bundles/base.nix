@@ -11,6 +11,7 @@
         locale
         nh
         nix
+        nix-index
       ];
 
       # Root's HOME is not the one ghostty's ssh-terminfo wrote into -- see
@@ -35,6 +36,7 @@
           git
           neovim
           nh
+          nix-index
         ];
 
         home.packages = self.lib.supportedPackages pkgs (
