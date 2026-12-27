@@ -28,11 +28,22 @@
         };
 
         # Under Catppuccin Mocha, Stylix's default base0B (green) split indicator
-        # clashes with the base0D (blue) focused border; use base0E (mauve) for
-        # this scheme only so other themes keep their default mapping.
-        wayland.windowManager.sway.config.colors.focused.indicator = lib.mkIf (
-          config.lib.stylix.colors.slug == "catppuccin-mocha"
-        ) (lib.mkForce config.lib.stylix.colors.withHashtag.base0E);
+        # clashes across all window states; override for this scheme only so
+        # other themes keep their default mapping.
+        wayland.windowManager.sway.config.colors =
+          lib.mkIf (config.lib.stylix.colors.slug == "catppuccin-mocha")
+            (
+              let
+                c = config.lib.stylix.colors.withHashtag;
+              in
+              {
+                focused.indicator = lib.mkForce c.base0E;
+                focusedInactive.indicator = lib.mkForce c.base03;
+                unfocused.indicator = lib.mkForce c.base03;
+                placeholder.indicator = lib.mkForce c.base03;
+                urgent.indicator = lib.mkForce c.base08;
+              }
+            );
       };
 
     nixos.theme =
