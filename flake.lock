@@ -310,11 +310,11 @@
         "systems": "systems"
       },
       "locked": {
-        "lastModified": 1798347692,
-        "narHash": "sha256-kD9EFtQSy8gl8YHkS7SDQ/hn+wPE0RwHM4csP+oTIUQ=",
+        "lastModified": 1798349279,
+        "narHash": "sha256-TNyKzkNd0JZeUOLl+Px3PTQFvI5KKiqtlVpTT4wb0Hs=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "c82588c841cc53354c837356c6fd3b39cc7916b6",
+        "rev": "75f416d86b997f81c08f01bfe01e7e1779dbe3a3",
         "type": "github"
       },
       "original": {
@@ -648,11 +648,11 @@
     },
     "vpn-confinement": {
       "locked": {
-        "lastModified": 1796942940,
-        "narHash": "sha256-b+WGxoM76hqS2oGzGmqbSLLsF622stZf4FCMEM5Z0zM=",
+        "lastModified": 1798375258,
+        "narHash": "sha256-sMYmjeixqP5YkNq7a9ym1nTHQmkiAaZlLPvaRCATDt4=",
         "owner": "Maroka-chan",
         "repo": "VPN-Confinement",
-        "rev": "73836e4c0ea2d6bab55f985bf0b4d699b28fb8df",
+        "rev": "f5ae04518f60f553a7989d0ec264648b6df70129",
         "type": "github"
       },
       "original": {
