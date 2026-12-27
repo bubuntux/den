@@ -17,6 +17,7 @@ let
   terminalNames = [
     "ghostty"
     "foot"
+    "alacritty"
   ];
 in
 {
@@ -93,7 +94,7 @@ in
 
         terminal = lib.mkOption {
           type = lib.types.enum terminalNames;
-          default = "ghostty";
+          default = "alacritty";
           description = ''
             Which terminal a session installs and its keybindings spawn.
             Single-valued, so the host picks it; the value is a Home Manager

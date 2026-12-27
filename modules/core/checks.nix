@@ -546,6 +546,10 @@
       # foot reaches its server through footclient; ghostty is spawned
       # directly. Keyed by module name, which is what the option takes.
       terminalExpected = {
+        alacritty = {
+          cmd = "alacritty";
+          desktop = "Alacritty.desktop";
+        };
         foot = {
           cmd = "footclient";
           desktop = "org.codeberg.dnkl.footclient.desktop";
@@ -578,7 +582,7 @@
             let
               hm = terminalHomes.${name};
               expected = terminalExpected.${name};
-              other = if name == "foot" then "ghostty" else "foot";
+              others = lib.filter (t: t != name) (lib.attrNames terminalExpected);
               enabled = t: hm.programs.${t}.enable or false;
               spawned = hm.wayland.windowManager.sway.config.terminal;
               terminalsList = hm.xdg.configFile."sway-xdg-terminals.list".text or null;
@@ -587,7 +591,10 @@
             lib.optional (
               !enabled name
             ) "programs.${name}.enable is false when den.desktop.terminal = \"${name}\""
-            ++ lib.optional (enabled other) "programs.${other} is installed even though den.desktop.terminal = \"${name}\""
+            ++ lib.concatMap (
+              other:
+              lib.optional (enabled other) "programs.${other} is installed even though den.desktop.terminal = \"${name}\""
+            ) others
             ++ lib.optional (
               spawned != expected.cmd
             ) "sway spawns ${spawned} when den.desktop.terminal = \"${name}\", expected ${expected.cmd}"
