@@ -34,6 +34,29 @@
     # GNOME out of one home. See AGENTS.md.
     homeManager.thunar =
       { config, lib, ... }:
+      let
+        archiveDefaults = builtins.listToAttrs (
+          map
+            (m: {
+              name = m;
+              value = "xarchiver.desktop";
+            })
+            [
+              "application/zip"
+              "application/x-tar"
+              "application/gzip"
+              "application/x-bzip2"
+              "application/x-xz"
+              "application/zstd"
+              "application/x-compressed-tar"
+              "application/x-bzip-compressed-tar"
+              "application/x-xz-compressed-tar"
+              "application/x-zstd-compressed-tar"
+              "application/x-7z-compressed"
+              "application/vnd.rar"
+            ]
+        );
+      in
       {
         key = "den:homeManager.thunar";
         imports = [ self.modules.homeManager.session-options ];
@@ -43,7 +66,7 @@
             desktop: _:
             lib.nameValuePair "${desktop}-mimeapps.list" {
               text = lib.generators.toINI { } {
-                "Default Applications" = {
+                "Default Applications" = archiveDefaults // {
                   "inode/directory" = "thunar.desktop";
                   "x-scheme-handler/file" = "thunar.desktop";
                 };

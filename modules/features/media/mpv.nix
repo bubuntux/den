@@ -16,6 +16,7 @@ let
         "video/ogg"
         "video/3gpp"
         "video/3gpp2"
+        "video/mp2t"
         "audio/mpeg"
         "audio/flac"
         "audio/ogg"
@@ -29,6 +30,8 @@ let
         "audio/wav"
         "audio/x-wav"
         "audio/x-matroska"
+        "audio/x-mpegurl"
+        "application/vnd.apple.mpegurl"
       ]
   );
 in
