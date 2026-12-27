@@ -43,6 +43,8 @@
               "--time"
               "--remember"
               "--remember-user-session"
+              "--power-shutdown ${lib.escapeShellArg "${pkgs.systemd}/bin/systemctl poweroff"}"
+              "--power-reboot ${lib.escapeShellArg "${pkgs.systemd}/bin/systemctl reboot"}"
               "--sessions ${sessionDirs}/wayland-sessions"
               "--xsessions ${sessionDirs}/xsessions"
             ]

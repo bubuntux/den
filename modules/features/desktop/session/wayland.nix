@@ -83,6 +83,7 @@
           settings = {
             main = {
               terminal = "${pkgs.xdg-terminal-exec}/bin/xdg-terminal-exec";
+              launch-prefix = "${pkgs.uwsm}/bin/uwsm app --";
               width = 80;
               lines = 15;
             };
