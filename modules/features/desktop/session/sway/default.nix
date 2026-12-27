@@ -331,7 +331,6 @@ in
               export _JAVA_AWT_WM_NONREPARENTING=1
               export MOZ_ENABLE_WAYLAND=1
               export NIXOS_OZONE_WL=1
-              export WLR_NO_HARDWARE_CURSORS=1
             '';
             extraPackages = with pkgs; [
               swaylock-effects

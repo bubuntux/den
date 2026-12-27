@@ -395,10 +395,6 @@ in
                 "@contain-facebook" = forced "facebook-container" {
                   default_area = "menupanel";
                 };
-                # Google Container: only dedicated option on AMO, unmaintained since 2021.
-                "@contain-google" = forced "google-container" {
-                  default_area = "menupanel";
-                };
                 # navbar so the remaining-time badge stays visible; without
                 # private_browsing a private window is a free pass.
                 "leechblockng@proginosko.com" = forced "leechblock-ng" {

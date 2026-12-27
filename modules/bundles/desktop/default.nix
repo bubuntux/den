@@ -81,7 +81,6 @@ in
           xdg
         ];
 
-        targets.genericLinux.enable = true;
         # No network-manager-applet here: this module reaches every user on the
         # host through home-manager.sharedModules, and a GNOME session already
         # has a network indicator. It moved to session/wayland.nix, which only

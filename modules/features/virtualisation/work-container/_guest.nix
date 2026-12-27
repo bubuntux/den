@@ -124,15 +124,8 @@ in
     gst_all_1.gst-plugins-good
     gst_all_1.gst-plugins-bad
 
-    pulseaudio
-    pipewire
-
     qt5.qtwayland
     qt6.qtwayland
-
-    xdg-desktop-portal
-    xdg-desktop-portal-wlr
-    xdg-desktop-portal-gtk
   ];
 
   # nix-ld for non-Nix binaries
@@ -166,7 +159,6 @@ in
     QT_QPA_PLATFORM = "wayland";
     QT_WAYLAND_DISABLE_WINDOWDECORATION = "1";
     SDL_VIDEODRIVER = "wayland";
-    WLR_NO_HARDWARE_CURSORS = "1";
     XDG_SESSION_TYPE = "wayland";
     XDG_CURRENT_DESKTOP = "sway";
     JAVA_TOOL_OPTIONS = "-Dawt.toolkit.name=WLToolkit";
