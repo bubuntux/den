@@ -5,7 +5,7 @@
   # none of this (see features/virtualisation/work-container.nix), which is the
   # reason the two are separate bundles rather than one.
   flake.modules.nixos.bundle-host =
-    { lib, ... }:
+    { lib, pkgs, ... }:
     {
       key = "den:nixos.bundle-host";
       imports = with self.modules.nixos; [
@@ -31,6 +31,11 @@
         "net.core.default_qdisc" = lib.mkDefault "fq";
         "net.ipv4.tcp_congestion_control" = lib.mkDefault "bbr";
       };
+
+      environment.systemPackages = with pkgs; [
+        bandwhich
+        trippy
+      ];
 
       services.journald.settings.Journal.SystemMaxUse = lib.mkDefault "1G";
     };

@@ -40,16 +40,19 @@
         home.packages = self.lib.supportedPackages pkgs (
           with pkgs;
           [
-            # Process monitoring
+            # Process & system monitoring
             bottom
             htop
+            procs
+            dust
             (self.lib.nvtop pkgs)
             pv
 
-            # Request/parsers
+            # Request/parsers & text
             xh
             jq
             yq-go
+            sd
 
             # Coreutils (Rust, user PATH only)
             uutils-coreutils-noprefix
@@ -71,6 +74,7 @@
 
         programs = {
           bash.enable = true;
+          bat.enable = true;
 
           direnv = {
             enable = true;
