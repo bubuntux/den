@@ -38,9 +38,7 @@
       enable = true;
 
       settings = {
-        env.TERM = "xterm-256color";
         mouse.hide_when_typing = true;
-        scrolling.history = 10000;
       };
     };
   };
