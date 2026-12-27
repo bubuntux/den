@@ -23,9 +23,6 @@
       environment.systemPackages = [
         # Backlight control (programs.light was removed from nixpkgs)
         pkgs.brightnessctl
-        # Interactive battery viewer
-        pkgs.batmon
-        pkgs.powertop
       ];
 
       # Power management

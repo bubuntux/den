@@ -59,11 +59,6 @@
 
             # Archives
             ouch
-            p7zip
-            rar
-            unzip
-            xz
-            zip
           ]
         );
 

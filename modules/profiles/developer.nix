@@ -34,7 +34,6 @@
           jq # JSON processor
           ripgrep # Fast grep
           fd # Fast find
-          tree # Directory listing
         ];
       };
 

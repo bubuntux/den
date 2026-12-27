@@ -302,7 +302,6 @@ in
               export WLR_NO_HARDWARE_CURSORS=1
             '';
             extraPackages = with pkgs; [
-              wmenu
               swaylock
               swayidle
               wl-clipboard

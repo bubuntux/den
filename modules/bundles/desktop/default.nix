@@ -94,8 +94,6 @@ in
           kdePackages.okular # PDF viewer
           qalculate-gtk # Calculator
           pwvucontrol # PipeWire volume control
-          qpwgraph # PipeWire patchbay (route audio to multiple devices)
-          gimp-with-plugins # image editor
           simple-scan # scanner
 
           music-assistant-desktop
