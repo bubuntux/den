@@ -39,7 +39,7 @@
           map
             (m: {
               name = m;
-              value = "xarchiver.desktop";
+              value = "org.gnome.FileRoller.desktop";
             })
             [
               "application/zip"
