@@ -51,50 +51,7 @@
           Install.WantedBy = anchors;
         };
 
-        programs.swaylock = {
-          enable = true;
-          package = pkgs.swaylock-effects;
-          settings = {
-            screenshots = true;
-            clock = true;
-            indicator = true;
-            indicator-radius = 100;
-            indicator-thickness = 7;
-            effect-blur = "7x5";
-            effect-vignette = "0.5:0.5";
-            fade-in = 0.2;
-            font = "JetBrainsMono Nerd Font";
-            color = "1e1e2e";
-            bs-hl-color = "f5e0dc";
-            caps-lock-bs-hl-color = "f5e0dc";
-            caps-lock-key-hl-color = "a6e3a1";
-            inside-color = "1e1e2ecc";
-            inside-clear-color = "1e1e2ecc";
-            inside-caps-lock-color = "1e1e2ecc";
-            inside-ver-color = "1e1e2ecc";
-            inside-wrong-color = "1e1e2ecc";
-            key-hl-color = "a6e3a1";
-            layout-bg-color = "00000000";
-            layout-border-color = "00000000";
-            layout-text-color = "cdd6f4";
-            line-color = "00000000";
-            line-clear-color = "00000000";
-            line-caps-lock-color = "00000000";
-            line-ver-color = "00000000";
-            line-wrong-color = "00000000";
-            ring-color = "89b4fa";
-            ring-clear-color = "f5e0dc";
-            ring-caps-lock-color = "fab387";
-            ring-ver-color = "89b4fa";
-            ring-wrong-color = "f38ba8";
-            separator-color = "00000000";
-            text-color = "cdd6f4";
-            text-clear-color = "f5e0dc";
-            text-caps-lock-color = "fab387";
-            text-ver-color = "89b4fa";
-            text-wrong-color = "f38ba8";
-          };
-        };
+        programs.swaylock.enable = true;
 
         # No timeouts: this answers logind and nothing else, so nothing locks,
         # blanks or suspends on a timer, while `loginctl lock-session` and a
@@ -111,17 +68,11 @@
           enable = true;
           settings = {
             default-timeout = 5000;
-            font = "JetBrainsMono Nerd Font 11";
-            background-color = "#1e1e2e";
-            text-color = "#cdd6f4";
-            border-color = "#89b4fa";
-            progress-color = "over #313244";
             border-size = 2;
             border-radius = 8;
             padding = "12";
             margin = "10";
             "urgency=high" = {
-              border-color = "#f38ba8";
               default-timeout = 0;
             };
           };
@@ -131,23 +82,9 @@
           enable = true;
           settings = {
             main = {
-              font = "JetBrainsMono Nerd Font:size=12";
               terminal = "${pkgs.xdg-terminal-exec}/bin/xdg-terminal-exec";
               width = 80;
               lines = 15;
-            };
-            colors = {
-              background = "1e1e2eee";
-              text = "cdd6f4ff";
-              prompt = "bac2deff";
-              placeholder = "7f849cff";
-              input = "cdd6f4ff";
-              match = "89b4faff";
-              selection = "313244ff";
-              selection-text = "cdd6f4ff";
-              selection-match = "89b4faff";
-              counter = "7f849cff";
-              border = "89b4faff";
             };
             border = {
               width = 2;

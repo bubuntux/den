@@ -905,6 +905,11 @@
         # not false) and needs no display.
         ghostty-config = pkgs.runCommand "check-ghostty-config" { } ''
           export HOME=$TMPDIR
+          ${lib.optionalString (terminalHomes.ghostty.xdg.configFile ? "ghostty/themes/stylix") ''
+            mkdir -p "$HOME/.config/ghostty/themes"
+            ln -s ${terminalHomes.ghostty.xdg.configFile."ghostty/themes/stylix".source} \
+              "$HOME/.config/ghostty/themes/stylix"
+          ''}
           ${lib.getExe pkgs.ghostty} +validate-config \
             --config-file=${terminalHomes.ghostty.xdg.configFile."ghostty/config".source}
           touch $out

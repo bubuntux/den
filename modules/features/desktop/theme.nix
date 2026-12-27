@@ -1,77 +1,76 @@
 {
+  inputs,
   self,
   ...
 }:
 {
-  # Home Manager module for GTK/Qt theming
+  flake-file.inputs.stylix = {
+    url = "github:nix-community/stylix/release-26.11";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+
+  # System-wide theming via Stylix (Catppuccin Mocha).
+  # stylix.nixosModules.stylix automatically injects its Home Manager module
+  # and propagates colors, fonts, cursor, and opacity to every user.
   flake.modules = {
-    homeManager.theme =
-      { pkgs, ... }:
-      let
-        kvantumTheme = pkgs.catppuccin-kvantum.override {
-          accent = "blue";
-          variant = "mocha";
-        };
-      in
-      {
-        key = "den:homeManager.theme";
-        # GTK theme
-        gtk = {
-          enable = true;
-          theme = {
-            package = pkgs.gnome-themes-extra;
-            name = "Adwaita-dark";
-          };
-          iconTheme = {
-            package = pkgs.adwaita-icon-theme;
-            name = "Adwaita";
-          };
-          gtk4.extraConfig = {
-            gtk-application-prefer-dark-theme = true;
-          };
-          gtk4.theme = null;
-        };
+    homeManager.theme = {
+      key = "den:homeManager.theme";
 
-        # Cursor theme (also configures GTK cursorTheme via gtk.enable)
-        home.pointerCursor = {
-          name = "Bibata-Modern-Classic";
-          package = pkgs.bibata-cursors;
-          size = 24;
-          enable = true;
-          gtk.enable = true;
-        };
-
-        # dconf settings for dark mode
-        dconf = {
-          enable = true;
-          settings = {
-            "org/gnome/desktop/interface" = {
-              color-scheme = "prefer-dark";
-            };
-          };
-        };
-
-        # Qt theme (Kvantum + Catppuccin Mocha Blue)
-        qt = {
-          enable = true;
-          platformTheme.name = "gtk3";
-          style.name = "kvantum";
-        };
-
-        xdg.configFile = {
-          "Kvantum/kvantum.kvconfig".text = ''
-            [General]
-            theme=catppuccin-mocha-blue
-          '';
-          "Kvantum/catppuccin-mocha-blue".source = "${kvantumTheme}/share/Kvantum/catppuccin-mocha-blue";
-        };
+      stylix.targets = {
+        # Keep custom Waybar CSS (vendor GPU colors and alert-only red/yellow rules).
+        waybar.enable = false;
+        # Firefox follows GTK/dconf dark; Stylix's target requires explicit profileNames.
+        firefox.enable = false;
+        # Neovim keeps its own onedark theme so standalone packages.neovim matches.
+        nixvim.enable = false;
       };
+    };
 
-    # NixOS module that includes theme home module
     nixos.theme =
-      { ... }:
+      { pkgs, ... }:
       {
         key = "den:nixos.theme";
+        imports = [ inputs.stylix.nixosModules.stylix ];
+
+        stylix = {
+          enable = true;
+          polarity = "dark";
+          base16Scheme = "${pkgs.base16-schemes}/share/themes/catppuccin-mocha.yaml";
+          image = pkgs.nixos-artwork.wallpapers.binary-black.gnomeFilePath;
+
+          cursor = {
+            package = pkgs.bibata-cursors;
+            name = "Bibata-Modern-Classic";
+            size = 24;
+          };
+
+          fonts = {
+            monospace = {
+              package = pkgs.nerd-fonts.hack;
+              name = "Hack Nerd Font Mono";
+            };
+            sansSerif = {
+              package = pkgs.roboto;
+              name = "Roboto";
+            };
+            serif = {
+              package = pkgs.noto-fonts;
+              name = "Noto Serif";
+            };
+            emoji = {
+              package = pkgs.noto-fonts-color-emoji;
+              name = "Noto Color Emoji";
+            };
+            sizes = {
+              terminal = 12;
+              applications = 11;
+              popups = 11;
+            };
+          };
+
+          opacity.terminal = 0.9;
+        };
+
         home-manager.sharedModules = [ self.modules.homeManager.theme ];
       };
   };

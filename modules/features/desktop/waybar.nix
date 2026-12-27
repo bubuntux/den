@@ -18,6 +18,31 @@
     }:
     let
       inherit (self.lib.barScripts pkgs) gpu services weather;
+      # Use Stylix's palette when theme.nix is imported; fall back to Catppuccin
+      # Mocha in minimal test VMs that import sway/waybar without bundle-desktop.
+      defaultColors = {
+        base00-rgb-r = "30";
+        base00-rgb-g = "30";
+        base00-rgb-b = "46";
+        withHashtag = {
+          base00 = "#1e1e2e";
+          base01 = "#181825";
+          base02 = "#313244";
+          base04 = "#585b70";
+          base05 = "#cdd6f4";
+          base07 = "#b4befe";
+          base08 = "#f38ba8";
+          base09 = "#fab387";
+          base0A = "#f9e2af";
+          base0B = "#a6e3a1";
+          base0C = "#94e2d5";
+          base0D = "#89b4fa";
+          base0E = "#cba6f7";
+          base0F = "#f2cdcd";
+        };
+      };
+      c = if config.lib ? stylix then config.lib.stylix.colors else defaultColors;
+      h = c.withHashtag;
 
       backlight-script = pkgs.writeShellApplication {
         name = "waybar-backlight";
@@ -284,11 +309,11 @@
             on-scroll = 1;
             on-click-right = "mode";
             format = {
-              months = "<span color='#cdd6f4'><b>{}</b></span>";
-              days = "<span color='#cdd6f4'><b>{}</b></span>";
-              weeks = "<span color='#94e2d5'><b>W{}</b></span>";
-              weekdays = "<span color='#f9e2af'><b>{}</b></span>";
-              today = "<span color='#f38ba8'><b><u>{}</u></b></span>";
+              months = "<span color='${h.base05}'><b>{}</b></span>";
+              days = "<span color='${h.base05}'><b>{}</b></span>";
+              weeks = "<span color='${h.base0C}'><b>W{}</b></span>";
+              weekdays = "<span color='${h.base0A}'><b>{}</b></span>";
+              today = "<span color='${h.base08}'><b><u>{}</u></b></span>";
             };
           };
           actions = {
@@ -417,7 +442,29 @@
 
       # One style for every bar, referenced by the units below as well as
       # written to ~/.config/waybar/style.css by programs.waybar.
-      styleFile = ./_waybar-style.css;
+      styleFile = pkgs.writeText "waybar-style.css" ''
+        @define-color base ${h.base00};
+        @define-color mantle ${h.base01};
+        @define-color surface0 ${h.base02};
+        @define-color text ${h.base05};
+        @define-color subtext0 ${h.base04};
+        @define-color blue ${h.base0D};
+        @define-color lavender ${h.base07};
+        @define-color green ${h.base0B};
+        @define-color yellow ${h.base0A};
+        @define-color red ${h.base08};
+        @define-color peach ${h.base09};
+        @define-color mauve ${h.base0E};
+        @define-color teal ${h.base0C};
+        @define-color sky ${h.base0C};
+        @define-color pink ${h.base0F};
+
+        window#waybar {
+          background-color: rgba(${c.base00-rgb-r}, ${c.base00-rgb-g}, ${c.base00-rgb-b}, 0.85);
+        }
+
+        ${builtins.readFile ./_waybar-style.css}
+      '';
 
       # A bar with no anchor has nothing to start it; the assertion below names
       # it rather than letting the lookup throw.
