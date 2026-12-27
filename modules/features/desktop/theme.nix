@@ -44,6 +44,16 @@
             size = 24;
           };
 
+          icons = {
+            enable = true;
+            package = pkgs.catppuccin-papirus-folders.override {
+              flavor = "mocha";
+              accent = "blue";
+            };
+            dark = "Papirus-Dark";
+            light = "Papirus-Light";
+          };
+
           fonts = {
             monospace = {
               package = pkgs.nerd-fonts.hack;
