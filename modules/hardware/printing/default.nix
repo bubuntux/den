@@ -8,10 +8,6 @@
         browsed.enable = false;
         drivers = with pkgs; [
           cups-filters
-          gutenprintBin
-          epson-escpr
-          epson-escpr2
-          brlaser
           (callPackage ./_cups-brother-hll3270cdw.nix { })
         ];
       };

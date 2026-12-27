@@ -24,7 +24,6 @@ let
     http-connections = 50;
     builders-use-substitutes = true;
     experimental-features = [
-      "ca-derivations"
       "flakes"
       "nix-command"
       "pipe-operators"
@@ -68,6 +67,8 @@ in
         settings = commonSettings // {
           log-lines = 20;
           download-buffer-size = 268435456;
+          min-free = 5 * 1024 * 1024 * 1024;
+          max-free = 20 * 1024 * 1024 * 1024;
           trusted-users = users;
           allowed-users = users;
         };

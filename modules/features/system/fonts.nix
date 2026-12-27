@@ -6,11 +6,8 @@ let
       noto-fonts-color-emoji
       roboto
       nerd-fonts.symbols-only
-      nerd-fonts.fira-code
       nerd-fonts.hack
       nerd-fonts.jetbrains-mono
-      nerd-fonts.sauce-code-pro
-      nerd-fonts.dejavu-sans-mono
     ];
 in
 {
@@ -26,8 +23,7 @@ in
           fontconfig.defaultFonts = {
             monospace = [
               "JetBrainsMono Nerd Font"
-              "FiraCode Nerd Font"
-              "DejaVuSansM Nerd Font"
+              "Hack Nerd Font Mono"
             ];
             sansSerif = [
               "Roboto"

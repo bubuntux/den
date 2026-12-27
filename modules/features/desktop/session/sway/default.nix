@@ -331,7 +331,7 @@ in
               settings.screencast = {
                 chooser_type = "simple";
                 chooser_cmd = "${screencastChooser}/bin/sway-screencast-chooser";
-                max_fps = 30;
+                max_fps = 60;
               };
             };
             extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
