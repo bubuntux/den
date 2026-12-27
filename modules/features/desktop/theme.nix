@@ -46,10 +46,18 @@
 
           icons = {
             enable = true;
-            package = pkgs.catppuccin-papirus-folders.override {
-              flavor = "mocha";
-              accent = "blue";
-            };
+            # Upstream runs gtk-update-icon-cache in installPhase, but gtk3's
+            # fixup hook deletes icon-theme.cache unless dontDropIconThemeCache
+            # is set -- causing ~1.7s GTK4/Ghostty cold-start stalls walking
+            # ~150k Papirus icon files.
+            package =
+              (pkgs.catppuccin-papirus-folders.override {
+                flavor = "mocha";
+                accent = "blue";
+              }).overrideAttrs
+                {
+                  dontDropIconThemeCache = true;
+                };
             dark = "Papirus-Dark";
             light = "Papirus-Light";
           };
