@@ -27,6 +27,9 @@
           nixvim.enable = false;
         };
 
+        # Keep mako at stylix.fonts.sizes.popups while giving fuzzel a larger font.
+        programs.fuzzel.settings.main.font = lib.mkForce "${config.stylix.fonts.sansSerif.name}:size=16";
+
         # Under Catppuccin Mocha, Stylix's default base0B (green) split indicator
         # clashes across all window states; override for this scheme only so
         # other themes keep their default mapping.
