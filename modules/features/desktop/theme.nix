@@ -59,8 +59,8 @@
           image = pkgs.nixos-artwork.wallpapers.binary-black.gnomeFilePath;
 
           cursor = {
-            package = pkgs.phinger-cursors;
-            name = "phinger-cursors-dark";
+            package = pkgs.bibata-cursors;
+            name = "Bibata-Modern-Classic";
             size = 24;
           };
 
