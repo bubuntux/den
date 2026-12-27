@@ -22,7 +22,13 @@
             enable = true;
             plugins = with pkgs; [
               thunar-media-tags-plugin
-              thunar-archive-plugin
+              # thunar-archive-plugin only scans its own compile-time libexec path.
+              (thunar-archive-plugin.overrideAttrs (old: {
+                postInstall = (old.postInstall or "") + ''
+                  ln -s ${xarchiver}/libexec/thunar-archive-plugin/xarchiver.tap \
+                    $out/libexec/thunar-archive-plugin/xarchiver.tap
+                '';
+              }))
               thunar-volman
             ];
           };
@@ -39,7 +45,7 @@
           map
             (m: {
               name = m;
-              value = "org.gnome.FileRoller.desktop";
+              value = "xarchiver.desktop";
             })
             [
               "application/zip"

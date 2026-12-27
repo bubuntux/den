@@ -180,7 +180,7 @@
           playerctl
           brightnessctl
           lxqt.lxqt-policykit
-          file-roller # GUI archive manager
+          xarchiver # GUI archive manager
         ];
       };
 
