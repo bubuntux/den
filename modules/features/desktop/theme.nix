@@ -78,7 +78,10 @@
             };
           };
 
-          opacity.terminal = 0.9;
+          opacity = {
+            terminal = 0.9;
+            popups = 0.92;
+          };
         };
 
         home-manager.sharedModules = [ self.modules.homeManager.theme ];
