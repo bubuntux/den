@@ -547,7 +547,7 @@
       # directly. Keyed by module name, which is what the option takes.
       terminalExpected = {
         alacritty = {
-          cmd = "alacritty";
+          cmd = "alacritty-client";
           desktop = "Alacritty.desktop";
         };
         foot = {
@@ -625,6 +625,17 @@
                   lib.generators.toPretty { } (unit.Install.WantedBy or [ ])
                 })";
 
+          alacrittyServer =
+            let
+              unit = terminalHomes.alacritty.systemd.user.services.alacritty or null;
+            in
+            lib.optional (unit == null) "alacritty.service is missing when den.desktop.terminal = \"alacritty\""
+            ++
+              lib.optional (unit != null && (unit.Install.WantedBy or [ ]) != [ "den-session.target" ])
+                "alacritty.service should be WantedBy den-session.target only (got ${
+                  lib.generators.toPretty { } (unit.Install.WantedBy or [ ])
+                })";
+
           ghosttyDesktop =
             let
               entry = terminalHomes.ghostty.xdg.desktopEntries."com.mitchellh.ghostty" or null;
@@ -632,7 +643,10 @@
             lib.optional (entry == null || entry.exec != "ghostty")
               "com.mitchellh.ghostty desktop entry must use exec = \"ghostty\" (not --gtk-single-instance=true)";
         in
-        lib.concatMap check (lib.attrNames terminalExpected) ++ footServer ++ ghosttyDesktop;
+        lib.concatMap check (lib.attrNames terminalExpected)
+        ++ footServer
+        ++ alacrittyServer
+        ++ ghosttyDesktop;
 
       # --- unit shape --------------------------------------------------------
       #
