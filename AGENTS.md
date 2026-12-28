@@ -193,6 +193,8 @@ Secrets are managed with [sops-nix](https://github.com/Mic92/sops-nix) and encry
 
 - **Committing**: Always present changes and proposed commit message to the user for explicit approval before committing.
 
+- **Parallel workspaces (`jj`)**: When asked to work in a separate workspace, create it as a sibling directory under `../den-workspaces/<name>` (never inside `den/`): `jj workspace add ../den-workspaces/<name> -r main`. Keep three traps in mind: (1) `jj op log` is shared across workspaces, so never run `jj op undo` blindly (use `jj op revert <id>` instead); (2) run `jj workspace update-stale` if another workspace rewrote the current commit; (3) secondary `jj` workspaces have no `.git`, so Nix treats them as a `path:` flake (including untracked files) — run final `nix flake check` from the main `den/` workspace. When done, integrate the commits, then `jj workspace forget <name>` and remove the directory.
+
 ## Options vs Imports
 
 Import-tree already gives file-granular opt-in, so a module's *existence* is the on/off switch. Declare an option only at a **variant point** — where the same thing has more than one valid shape across hosts or users.
