@@ -83,7 +83,7 @@
           settings = {
             main = {
               terminal = "${pkgs.xdg-terminal-exec}/bin/xdg-terminal-exec";
-              launch-prefix = "${pkgs.uwsm}/bin/uwsm app --";
+              launch-prefix = "${lib.getExe pkgs.app2unit} -s app-graphical.slice -t scope --fuzzel-compat --";
               width = 80;
               lines = 15;
             };
