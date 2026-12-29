@@ -22,3 +22,6 @@ Thumbs.db
 
 # Claude Code
 .claude/*.local.json
+
+# Parallel jj workspaces
+.workspaces/
