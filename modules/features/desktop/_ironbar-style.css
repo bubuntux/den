@@ -1,10 +1,5 @@
-/* Colors (@base, @mantle, @surface0, @text, etc.) and #bar
-   background-color are prepended from Stylix's palette by ironbar.nix. */
-
-* {
-	font-family: "JetBrainsMono Nerd Font", "Symbols Nerd Font", monospace;
-	font-size: 13px;
-}
+/* Colors (@base, @mantle, @surface0, @text, etc.), font-family, and #bar
+   background-color are prepended from Stylix by ironbar.nix. */
 
 .background {
 	background-color: transparent;
@@ -15,7 +10,7 @@
 	color: @text;
 }
 
-#bar button {
+button {
 	background: transparent;
 	border: none;
 	box-shadow: none;
@@ -23,11 +18,10 @@
 	min-width: 0;
 	padding: 0 8px;
 	margin: 0 2px;
-	color: @text;
 	transition: background-color 200ms ease;
 }
 
-#bar button:hover {
+button:hover {
 	background-color: @surface0;
 	border-radius: 4px;
 }
@@ -55,7 +49,7 @@ tooltip label {
 /* --- Global module defaults --- */
 .workspaces,
 .bindmode,
-.focused,
+.focused:not(.item),
 .music,
 .clock,
 .volume,
@@ -142,7 +136,7 @@ tooltip label {
 }
 
 /* --- Focused window --- */
-.focused {
+.focused:not(.item) {
 	color: @subtext0;
 	font-style: italic;
 }

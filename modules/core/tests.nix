@@ -103,6 +103,7 @@
         in
         pkgs.testers.runNixOSTest {
           name = testName;
+          node.pkgsReadOnly = false;
 
           nodes.machine =
             { lib, ... }:
@@ -110,6 +111,7 @@
               imports = [
                 self.modules.nixos.home-manager
                 self.modules.nixos.desktop-options
+                self.modules.nixos.theme
                 self.modules.nixos.${session}
                 loginModule
               ];

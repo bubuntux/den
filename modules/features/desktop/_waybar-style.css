@@ -1,9 +1,7 @@
-/* Colors (@base, @mantle, @surface0, @text, etc.) and window#waybar
-   background-color are prepended from Stylix's palette by waybar.nix. */
+/* Colors (@base, @mantle, @surface0, @text, etc.), font-family, and
+   window#waybar background-color are prepended from Stylix by waybar.nix. */
 
 * {
-	font-family: "JetBrainsMono Nerd Font", "Symbols Nerd Font", monospace;
-	font-size: 13px;
 	min-height: 0;
 }
 

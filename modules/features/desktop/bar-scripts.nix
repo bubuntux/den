@@ -4,18 +4,17 @@
   # showing different numbers -- a function of pkgs rather than a module, since
   # both renderers only want the derivations.
   flake.lib.barScripts =
-    pkgs:
+    pkgs: colors:
     let
-      # Catppuccin Mocha, mirroring the colour definitions in whichever bar
-      # renders this. Pango markup cannot reference CSS colour names, so the
-      # widget needs the literals. Colour here means vendor and nothing else --
-      # load is an underline. AMD is peach rather than the red its brand
-      # suggests: @red is what every alert in these bars uses.
+      # Base16 semantic slots from Stylix's palette. Pango markup cannot
+      # reference CSS colour names, so the widget takes the hex literals.
+      # Colour here means vendor and nothing else -- load is an underline.
+      # AMD is peach/orange (base09) rather than red (base08): red is alert-only.
       gpuVendorColors = {
-        nvidia = "#a6e3a1"; # @green
-        intel = "#89b4fa"; # @blue
-        amd = "#fab387"; # @peach
-        unknown = "#cdd6f4"; # @text
+        nvidia = colors.base0B; # @green
+        intel = colors.base0D; # @blue
+        amd = colors.base09; # @peach
+        unknown = colors.base05; # @text
       };
 
       # Empty shared object placed ahead of DT_RUNPATH via LD_LIBRARY_PATH when

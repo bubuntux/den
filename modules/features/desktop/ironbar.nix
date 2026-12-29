@@ -14,39 +14,16 @@
       ...
     }:
     let
-      inherit (self.lib.barScripts pkgs)
+      c = config.lib.stylix.colors;
+      h = c.withHashtag;
+
+      inherit (self.lib.barScripts pkgs h)
         backlight
         backlightDown
         gpu
         temp
         weather
         ;
-
-      # Use Stylix's palette when theme.nix is imported; fall back to Catppuccin
-      # Mocha in minimal test VMs that import sway without bundle-desktop.
-      defaultColors = {
-        base00-rgb-r = "30";
-        base00-rgb-g = "30";
-        base00-rgb-b = "46";
-        withHashtag = {
-          base00 = "#1e1e2e";
-          base01 = "#181825";
-          base02 = "#313244";
-          base04 = "#585b70";
-          base05 = "#cdd6f4";
-          base07 = "#b4befe";
-          base08 = "#f38ba8";
-          base09 = "#fab387";
-          base0A = "#f9e2af";
-          base0B = "#a6e3a1";
-          base0C = "#94e2d5";
-          base0D = "#89b4fa";
-          base0E = "#cba6f7";
-          base0F = "#f2cdcd";
-        };
-      };
-      c = if config.lib ? stylix then config.lib.stylix.colors else defaultColors;
-      h = c.withHashtag;
 
       jsonFormat = pkgs.formats.json { };
       ironbar = lib.getExe pkgs.ironbar;
@@ -475,6 +452,11 @@
         @define-color teal ${h.base0C};
         @define-color sky ${h.base0C};
         @define-color pink ${h.base0F};
+
+        * {
+          font-family: "${config.stylix.fonts.monospace.name}", "Symbols Nerd Font", monospace;
+          font-size: 13px;
+        }
 
         #bar {
           background-color: rgba(${c.base00-rgb-r}, ${c.base00-rgb-g}, ${c.base00-rgb-b}, 0.85);
