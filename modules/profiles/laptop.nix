@@ -11,7 +11,7 @@
         self.modules.nixos.bluetooth
         self.modules.nixos.avahi
         self.modules.nixos.printing
-        self.modules.nixos.wifi-home
+        self.modules.nixos.wifi-common
         self.modules.nixos.bundle-host
         # Battery/AC profile switching -- a laptop concern, not a sway one.
         self.modules.nixos.power-profile-auto
