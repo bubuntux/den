@@ -90,7 +90,7 @@
             # probe with no user module has no homes. The profile cases below do.
             hmUsers = [ ];
             useTextGreeter = false;
-            barsInstalled = [ "waybar" ];
+            barsInstalled = [ "ironbar" ];
           };
           # --cmd takes a single argument, so a multi-word session command has
           # to arrive quoted or tuigreet gets stray arguments and draws no
@@ -918,7 +918,9 @@
           # reads the config, and reports that instead of the real error.
           export HOME=$TMPDIR
           ${lib.getExe pkgs.ironbar} \
-            -c ${ironbarHome.xdg.configFile."ironbar/config.json".source} -t minimal --validate-config
+            -c ${ironbarHome.xdg.configFile."ironbar/config.json".source} \
+            -t ${ironbarHome.xdg.configFile."ironbar/style.css".source} \
+            --validate-config
           touch $out
         '';
 

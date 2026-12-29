@@ -28,7 +28,7 @@ _: {
 
         activeBar = lib.mkOption {
           type = lib.types.str;
-          default = "waybar";
+          default = "ironbar";
           description = ''
             Which installed bar this session starts. A renderer hangs its unit's
             WantedBy on being the match, so the others are present but never

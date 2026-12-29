@@ -67,7 +67,7 @@ in
 
         bar = lib.mkOption {
           type = lib.types.enum barNames;
-          default = "waybar";
+          default = "ironbar";
           description = ''
             Which status bar a session starts. Single-valued, so the host picks
             it; the value is a Home Manager module name and session-wayland

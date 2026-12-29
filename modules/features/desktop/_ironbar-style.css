@@ -1,0 +1,243 @@
+/* Colors (@base, @mantle, @surface0, @text, etc.) and #bar
+   background-color are prepended from Stylix's palette by ironbar.nix. */
+
+* {
+	font-family: "JetBrainsMono Nerd Font", "Symbols Nerd Font", monospace;
+	font-size: 13px;
+}
+
+.background {
+	background-color: transparent;
+	color: @text;
+}
+
+#bar {
+	color: @text;
+}
+
+#bar button {
+	background: transparent;
+	border: none;
+	box-shadow: none;
+	min-height: 0;
+	min-width: 0;
+	padding: 0 8px;
+	margin: 0 2px;
+	color: @text;
+	transition: background-color 200ms ease;
+}
+
+#bar button:hover {
+	background-color: @surface0;
+	border-radius: 4px;
+}
+
+tooltip,
+tooltip.background {
+	background-color: @mantle;
+	border: 1px solid @surface0;
+	border-radius: 8px;
+	color: @text;
+}
+
+tooltip label {
+	color: @text;
+}
+
+.popup {
+	background-color: @mantle;
+	border: 1px solid @surface0;
+	border-radius: 8px;
+	color: @text;
+	padding: 8px;
+}
+
+/* --- Global module defaults --- */
+.workspaces,
+.bindmode,
+.focused,
+.music,
+.clock,
+.volume,
+.battery,
+.tray,
+#scratchpad,
+#weather-c,
+#weather-f,
+#alerts,
+#privacy,
+#gamemode,
+#cpu,
+#memory,
+#temp,
+#gpu,
+#backlight,
+#power-profile {
+	padding: 0 8px;
+	margin: 0 2px;
+	color: @text;
+	transition: background-color 200ms ease;
+}
+
+.workspaces {
+	padding: 0;
+}
+
+/* Hover effect */
+.music:hover,
+.clock:hover,
+.volume:hover,
+.battery:hover,
+.tray:hover,
+#scratchpad:hover,
+#weather-c:hover,
+#weather-f:hover,
+#cpu:hover,
+#memory:hover,
+#temp:hover,
+#gpu:hover,
+#backlight:hover,
+#power-profile:hover {
+	background-color: @surface0;
+	border-radius: 4px;
+}
+
+/* --- Workspaces --- */
+.workspaces .item {
+	padding: 0 6px;
+	margin: 0;
+	color: @subtext0;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	transition: all 200ms ease;
+}
+
+.workspaces .item:hover {
+	background-color: @surface0;
+	border-radius: 4px;
+}
+
+.workspaces .item.focused,
+.workspaces .item.visible {
+	color: @blue;
+	border-bottom: 2px solid @blue;
+}
+
+.workspaces .item.urgent {
+	color: @red;
+}
+
+/* --- Bindmode --- */
+/* Peach, not red: a mode is a state you are in, not something wrong. */
+.bindmode {
+	color: @peach;
+	font-weight: bold;
+	font-style: italic;
+}
+
+/* --- Scratchpad --- */
+#scratchpad {
+	color: @lavender;
+}
+
+/* --- Focused window --- */
+.focused {
+	color: @subtext0;
+	font-style: italic;
+}
+
+/* --- Music (MPRIS) --- */
+.music {
+	color: @mauve;
+}
+
+/* --- Weather --- */
+#weather-c,
+#weather-f {
+	color: @teal;
+}
+
+/* --- Systemd failed units --- */
+#alerts {
+	color: @red;
+}
+
+/* --- Privacy --- */
+#privacy {
+	color: @red;
+}
+
+/* --- GameMode --- */
+#gamemode {
+	color: @pink;
+}
+
+/* --- Clock --- */
+.clock {
+	color: @lavender;
+}
+
+/* --- CPU / Memory / Temperature --- */
+#cpu.warning,
+#memory.warning,
+#temp.warning {
+	color: @yellow;
+}
+
+#cpu.critical,
+#memory.critical,
+#temp.critical {
+	color: @red;
+}
+
+/* --- GPU --- */
+/* Text colour is vendor identity via Pango markup; load signals via underline. */
+#gpu {
+	border-bottom: 2px solid transparent;
+}
+
+#gpu.warning {
+	border-bottom: 2px solid @yellow;
+}
+
+#gpu.critical {
+	border-bottom: 2px solid @red;
+}
+
+/* --- Volume --- */
+.volume {
+	color: @mauve;
+}
+
+.volume.muted {
+	color: @subtext0;
+}
+
+/* --- Battery --- */
+.battery {
+	color: @green;
+}
+
+.battery.profile-warning {
+	color: @yellow;
+}
+
+.battery.profile-critical {
+	color: @red;
+}
+
+/* --- Backlight --- */
+#backlight {
+	color: @sky;
+}
+
+/* --- Power profiles --- */
+#power-profile {
+	color: @teal;
+}
+
+/* --- Tray --- */
+.tray .item {
+	padding: 0 2px;
+}

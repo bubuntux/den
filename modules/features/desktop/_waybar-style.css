@@ -33,7 +33,6 @@ tooltip label {
 #systemd-failed-units,
 #privacy,
 #gamemode,
-#custom-services,
 #custom-weather-f,
 #custom-weather-c,
 #custom-gpu,
@@ -64,7 +63,6 @@ tooltip label {
 #custom-weather-f:hover,
 #custom-weather-c:hover,
 #custom-gpu:hover,
-#custom-services:hover,
 #mpris:hover,
 #tray:hover {
 	background-color: @surface0;

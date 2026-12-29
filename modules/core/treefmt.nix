@@ -6,11 +6,12 @@
   imports = [ inputs.treefmt-nix.flakeModule ];
 
   perSystem.treefmt = {
-    # sops writes encrypted blobs; waybar uses GTK3 CSS (@define-color / @var)
-    # which biome's standard CSS parser rejects.
+    # sops writes encrypted blobs; waybar and ironbar use GTK CSS
+    # (@define-color / @var) which biome's standard CSS parser rejects.
     settings.excludes = [
       "secrets/*"
       "modules/features/desktop/_waybar-style.css"
+      "modules/features/desktop/_ironbar-style.css"
     ];
 
     programs.biome.enable = true;

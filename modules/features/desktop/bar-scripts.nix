@@ -1,8 +1,8 @@
 { self, ... }:
 {
-  # The two readings no bar has a native module for. Shared, so waybar and
-  # ironbar cannot drift into showing different numbers -- a function of pkgs
-  # rather than a module, since both renderers only want the derivations.
+  # Readings shared across bar renderers so waybar and ironbar cannot drift into
+  # showing different numbers -- a function of pkgs rather than a module, since
+  # both renderers only want the derivations.
   flake.lib.barScripts =
     pkgs:
     let
@@ -231,75 +231,207 @@
             *)       icon="󰖐"; desc="Unknown" ;;
           esac
 
-          if [ "$unit" = "c" ]; then
-            temp_int=$(echo "$data" | jq -r '.current.temperature_2m | round')
-            wind_int=$(echo "$data" | jq -r '.current.wind_speed_10m | round')
-            text="$icon ''${temp_int}°C"
-            tooltip="$desc"$'\n'"$city"$'\n'"󰖙 ''${temp_int}°C  󰖝 ''${wind_int} km/h  󰖎 ''${humidity}%"
-          else
-            temp_int=$(echo "$data" | jq -r '.current.temperature_2m | . * 9 / 5 + 32 | round')
-            wind_int=$(echo "$data" | jq -r '.current.wind_speed_10m * 0.621371 | round')
-            text="$icon ''${temp_int}°F"
-            tooltip="$desc"$'\n'"$city"$'\n'"󰖙 ''${temp_int}°F  󰖝 ''${wind_int} mph  󰖎 ''${humidity}%"
-          fi
+          temp_c=$(echo "$data" | jq -r '.current.temperature_2m | round')
+          wind_kmh=$(echo "$data" | jq -r '.current.wind_speed_10m | round')
+          text_c="$icon ''${temp_c}°C"
+          tip_c="$desc"$'\n'"$city"$'\n'"󰖙 ''${temp_c}°C  󰖝 ''${wind_kmh} km/h  󰖎 ''${humidity}%"
 
-          jq -nc --arg text "$text" --arg tooltip "$tooltip" '{text: $text, tooltip: $tooltip}'
+          temp_f=$(echo "$data" | jq -r '.current.temperature_2m | . * 9 / 5 + 32 | round')
+          wind_mph=$(echo "$data" | jq -r '.current.wind_speed_10m * 0.621371 | round')
+          text_f="$icon ''${temp_f}°F"
+          tip_f="$desc"$'\n'"$city"$'\n'"󰖙 ''${temp_f}°F  󰖝 ''${wind_mph} mph  󰖎 ''${humidity}%"
+
+          case "$unit" in
+            c)
+              jq -nc --arg text "$text_c" --arg tooltip "$tip_c" '{text: $text, tooltip: $tooltip}'
+              ;;
+            both)
+              jq -nc \
+                --arg tc "$text_c" --arg pc "$tip_c" \
+                --arg tf "$text_f" --arg pf "$tip_f" \
+                '{c: {text: $tc, tooltip: $pc}, f: {text: $tf, tooltip: $pf}}'
+              ;;
+            *)
+              jq -nc --arg text "$text_f" --arg tooltip "$tip_f" '{text: $text, tooltip: $tooltip}'
+              ;;
+          esac
         '';
       };
 
-      # On-demand AI workers (VoiceMode inside container@work, Immich ML on host).
-      # Hidden when both are stopped; reads cgroup.procs for VoiceMode so it
-      # never spawns machinectl/PAM sessions every 5s.
-      services = pkgs.writeShellApplication {
-        name = "bar-services";
+      backlight = pkgs.writeShellApplication {
+        name = "bar-backlight";
         runtimeInputs = with pkgs; [
-          findutils
+          coreutils
+          brightnessctl
           jq
-          systemd
         ];
         text = ''
-          voice_units_str=""
-          if systemctl is-active --quiet container@work.service 2>/dev/null; then
-            cg=$(systemctl show -p ControlGroup --value container@work.service 2>/dev/null || true)
-            if [ -n "$cg" ] && [ -d "/sys/fs/cgroup$cg" ]; then
-              while IFS= read -r -d "" procs; do
-                pids=""
-                read -r pids <"$procs" 2>/dev/null || true
-                [ -n "$pids" ] || continue
-                unit=''${procs%/*}
-                unit=''${unit##*/}
-                unit=''${unit#voicemode-}
-                unit=''${unit%.service}
-                voice_units_str+="$unit"$'\n'
-              done < <(find "/sys/fs/cgroup$cg" -name 'cgroup.procs' -path '*/voicemode-*.service/cgroup.procs' -print0 2>/dev/null)
+          # Only show on battery
+          on_battery=false
+          for ps in /sys/class/power_supply/BAT*; do
+            [ -d "$ps" ] || continue
+            status=$(cat "$ps/status" 2>/dev/null)
+            if [ "$status" = "Discharging" ]; then
+              on_battery=true
+              break
             fi
+          done
+
+          if [ "$on_battery" = false ]; then
+            echo '{"text": "", "tooltip": ""}'
+            exit 0
           fi
 
-          immich_active=false
-          if systemctl is-active --quiet podman-immich-ml.service 2>/dev/null; then
-            immich_active=true
+          percent=$(brightnessctl -m | cut -d',' -f4 | tr -d '%')
+          if [ "$percent" -lt 34 ]; then
+            icon="󰃞"
+          elif [ "$percent" -lt 67 ]; then
+            icon="󰃟"
+          else
+            icon="󰃠"
           fi
 
-          jq -nc \
-            --arg voice_raw "$voice_units_str" \
-            --argjson immich "$immich_active" '
-            ($voice_raw | split("\n") | map(select(length > 0)) | unique) as $voice_units
-            | [
-                (if ($voice_units | length) > 0 then {
-                  badge: "<span color=\"#89dceb\">󰍬 voice</span>",
-                  tip: ("<span color=\"#89dceb\">VoiceMode (work)</span>\n" + ($voice_units | join(" · ")))
-                } else empty end),
-                (if $immich then {
-                  badge: "<span color=\"#fab387\">󰚩 immich</span>",
-                  tip: "<span color=\"#fab387\">Immich ML</span>\nCUDA worker · :3003"
-                } else empty end)
-              ] as $items
-            | if ($items | length) == 0 then { text: "", tooltip: "" }
-              else {
-                text: ($items | map(.badge) | join(" ")),
-                tooltip: ($items | map(.tip) | join("\n\n"))
-              } end
-          '
+          jq -nc --arg text "$icon" --arg tooltip "''${percent}%" \
+            '{text: $text, tooltip: $tooltip}'
+        '';
+      };
+
+      backlightDown = pkgs.writeShellApplication {
+        name = "bar-backlight-down";
+        runtimeInputs = [ pkgs.brightnessctl ];
+        text = ''
+          max=$(brightnessctl max)
+          min=$((max * 5 / 100))
+          current=$(brightnessctl get)
+          step=$((max * 5 / 100))
+          target=$((current - step))
+          if [ "$target" -lt "$min" ]; then
+            target=$min
+          fi
+          brightnessctl set "$target"
+        '';
+      };
+
+      temp = pkgs.writeShellApplication {
+        name = "bar-temp";
+        runtimeInputs = with pkgs; [
+          coreutils
+          gnugrep
+          gnused
+          jq
+        ];
+        text = ''
+          # Print a friendly name for an hwmon driver; unknown drivers keep
+          # their raw name so a new machine still shows something useful.
+          sensor_name() {
+            case "$1" in
+              coretemp|k10temp|zenpower|cpu_thermal) echo "CPU" ;;
+              amdgpu)         echo "AMD GPU" ;;
+              nouveau)        echo "NVIDIA GPU" ;;
+              i915|xe)        echo "Intel GPU" ;;
+              nvme)           echo "NVMe" ;;
+              spd5118|jc42)   echo "Memory" ;;
+              dell_smm|thinkpad) echo "Board" ;;
+              iwlwifi*)       echo "WiFi" ;;
+              acpitz)         echo "ACPI" ;;
+              *)              echo "$1" ;;
+            esac
+          }
+
+          # CPU sensors come from different drivers per platform: coretemp on
+          # Intel, k10temp/zenpower on AMD, cpu_thermal on ARM. acpitz is the
+          # last resort — it reports a board sensor rather than the die.
+          cpu_hwmon=""
+          for driver in coretemp k10temp zenpower cpu_thermal acpitz; do
+            for hwmon in /sys/class/hwmon/hwmon*; do
+              [ -r "$hwmon/name" ] || continue
+              if [ "$(cat "$hwmon/name")" = "$driver" ]; then
+                cpu_hwmon="$hwmon"
+                break 2
+              fi
+            done
+          done
+
+          # The bar shows the die/package reading; per-core sensors and every
+          # other device go in the tooltip.
+          cpu_input=""
+          for preferred in Tdie Package Tctl CPU; do
+            for label_file in "$cpu_hwmon"/temp*_label; do
+              [ -f "$label_file" ] || continue
+              label=$(cat "$label_file")
+              # Prefix match, so "Package id 0" matches "Package"
+              if [ "''${label#"$preferred"}" != "$label" ]; then
+                cpu_input="''${label_file%_label}_input"
+                break 2
+              fi
+            done
+          done
+          # Unlabeled drivers (acpitz, cpu_thermal) expose a single temp1_input
+          if [ -z "$cpu_input" ] && [ -n "$cpu_hwmon" ]; then
+            cpu_input="$cpu_hwmon/temp1_input"
+          fi
+
+          if [ -z "$cpu_input" ] || [ ! -r "$cpu_input" ]; then
+            echo '{"text": "󰔏 N/A", "tooltip": "No CPU temperature sensor found"}'
+            exit 0
+          fi
+
+          cpu_c=$(( $(cat "$cpu_input") / 1000 ))
+          tooltip="CPU: ''${cpu_c}°C"
+
+          # Remaining sensors on the CPU chip: per-core on Intel, Tccd* on AMD
+          for label_file in "$cpu_hwmon"/temp*_label; do
+            [ -f "$label_file" ] || continue
+            input_file="''${label_file%_label}_input"
+            [ "$input_file" = "$cpu_input" ] && continue
+            [ -r "$input_file" ] || continue
+            tooltip="$tooltip"$'\n'"  $(cat "$label_file"): $(( $(cat "$input_file") / 1000 ))°C"
+          done
+
+          # Every other hwmon device that reports a temperature
+          for hwmon in /sys/class/hwmon/hwmon*; do
+            [ "$hwmon" = "$cpu_hwmon" ] && continue
+            [ -r "$hwmon/name" ] || continue
+            device=$(sensor_name "$(cat "$hwmon/name")")
+            for input_file in "$hwmon"/temp*_input; do
+              [ -r "$input_file" ] || continue
+              label_file="''${input_file%_input}_label"
+              if [ -f "$label_file" ]; then
+                name="$device $(cat "$label_file")"
+              else
+                name="$device"
+              fi
+              tooltip="$tooltip"$'\n'"$name: $(( $(cat "$input_file") / 1000 ))°C"
+            done
+          done
+
+          # Thermal zones cover sensors with no hwmon entry (WiFi, skin, charger)
+          for zone_dir in /sys/class/thermal/thermal_zone*; do
+            [ -r "$zone_dir/type" ] || continue
+            type=$(cat "$zone_dir/type")
+            # Skip zones already reported through hwmon and generic sensors
+            case "$type" in
+              acpitz|x86_pkg_temp|TCPU|TCPU_PCI|INT3400*|SEN*) continue ;;
+            esac
+            case "$type" in
+              TSKN) name="Skin" ;;
+              TMEM) name="Memory" ;;
+              CHRG) name="Charger" ;;
+              *)    name=$(sensor_name "$type") ;;
+            esac
+            tooltip="$tooltip"$'\n'"$name: $(( $(cat "$zone_dir/temp") / 1000 ))°C"
+          done
+
+          # Determine warning class
+          class=""
+          if [ "$cpu_c" -ge 80 ]; then
+            class="critical"
+          elif [ "$cpu_c" -ge 60 ]; then
+            class="warning"
+          fi
+
+          jq -nc --arg text "󰔏 ''${cpu_c}°C" --arg tooltip "$tooltip" --arg class "$class" \
+            '{text: $text, tooltip: $tooltip, class: $class}'
         '';
       };
     };

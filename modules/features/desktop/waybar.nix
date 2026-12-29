@@ -17,7 +17,13 @@
       ...
     }:
     let
-      inherit (self.lib.barScripts pkgs) gpu services weather;
+      inherit (self.lib.barScripts pkgs)
+        backlight
+        backlightDown
+        gpu
+        temp
+        weather
+        ;
       # Use Stylix's palette when theme.nix is imported; fall back to Catppuccin
       # Mocha in minimal test VMs that import sway/waybar without bundle-desktop.
       defaultColors = {
@@ -44,167 +50,6 @@
       c = if config.lib ? stylix then config.lib.stylix.colors else defaultColors;
       h = c.withHashtag;
 
-      backlight-script = pkgs.writeShellApplication {
-        name = "waybar-backlight";
-        runtimeInputs = with pkgs; [
-          coreutils
-          brightnessctl
-          jq
-        ];
-        text = ''
-          # Only show on battery
-          on_battery=false
-          for ps in /sys/class/power_supply/BAT*; do
-            [ -d "$ps" ] || continue
-            status=$(cat "$ps/status" 2>/dev/null)
-            if [ "$status" = "Discharging" ]; then
-              on_battery=true
-              break
-            fi
-          done
-
-          if [ "$on_battery" = false ]; then
-            echo '{"text": "", "tooltip": ""}'
-            exit 0
-          fi
-
-          percent=$(brightnessctl -m | cut -d',' -f4 | tr -d '%')
-          if [ "$percent" -lt 34 ]; then
-            icon="󰃞"
-          elif [ "$percent" -lt 67 ]; then
-            icon="󰃟"
-          else
-            icon="󰃠"
-          fi
-
-          jq -nc --arg text "$icon" --arg tooltip "''${percent}%" \
-            '{text: $text, tooltip: $tooltip}'
-        '';
-      };
-
-      temp-script = pkgs.writeShellApplication {
-        name = "waybar-temp";
-        runtimeInputs = with pkgs; [
-          coreutils
-          gnugrep
-          gnused
-          jq
-        ];
-        text = ''
-          # Print a friendly name for an hwmon driver; unknown drivers keep
-          # their raw name so a new machine still shows something useful.
-          sensor_name() {
-            case "$1" in
-              coretemp|k10temp|zenpower|cpu_thermal) echo "CPU" ;;
-              amdgpu)         echo "AMD GPU" ;;
-              nouveau)        echo "NVIDIA GPU" ;;
-              i915|xe)        echo "Intel GPU" ;;
-              nvme)           echo "NVMe" ;;
-              spd5118|jc42)   echo "Memory" ;;
-              dell_smm|thinkpad) echo "Board" ;;
-              iwlwifi*)       echo "WiFi" ;;
-              acpitz)         echo "ACPI" ;;
-              *)              echo "$1" ;;
-            esac
-          }
-
-          # CPU sensors come from different drivers per platform: coretemp on
-          # Intel, k10temp/zenpower on AMD, cpu_thermal on ARM. acpitz is the
-          # last resort — it reports a board sensor rather than the die.
-          cpu_hwmon=""
-          for driver in coretemp k10temp zenpower cpu_thermal acpitz; do
-            for hwmon in /sys/class/hwmon/hwmon*; do
-              [ -r "$hwmon/name" ] || continue
-              if [ "$(cat "$hwmon/name")" = "$driver" ]; then
-                cpu_hwmon="$hwmon"
-                break 2
-              fi
-            done
-          done
-
-          # The bar shows the die/package reading; per-core sensors and every
-          # other device go in the tooltip.
-          cpu_input=""
-          for preferred in Tdie Package Tctl CPU; do
-            for label_file in "$cpu_hwmon"/temp*_label; do
-              [ -f "$label_file" ] || continue
-              label=$(cat "$label_file")
-              # Prefix match, so "Package id 0" matches "Package"
-              if [ "''${label#"$preferred"}" != "$label" ]; then
-                cpu_input="''${label_file%_label}_input"
-                break 2
-              fi
-            done
-          done
-          # Unlabeled drivers (acpitz, cpu_thermal) expose a single temp1_input
-          if [ -z "$cpu_input" ] && [ -n "$cpu_hwmon" ]; then
-            cpu_input="$cpu_hwmon/temp1_input"
-          fi
-
-          if [ -z "$cpu_input" ] || [ ! -r "$cpu_input" ]; then
-            echo '{"text": "󰔏 N/A", "tooltip": "No CPU temperature sensor found"}'
-            exit 0
-          fi
-
-          cpu_c=$(( $(cat "$cpu_input") / 1000 ))
-          tooltip="CPU: ''${cpu_c}°C"
-
-          # Remaining sensors on the CPU chip: per-core on Intel, Tccd* on AMD
-          for label_file in "$cpu_hwmon"/temp*_label; do
-            [ -f "$label_file" ] || continue
-            input_file="''${label_file%_label}_input"
-            [ "$input_file" = "$cpu_input" ] && continue
-            [ -r "$input_file" ] || continue
-            tooltip="$tooltip"$'\n'"  $(cat "$label_file"): $(( $(cat "$input_file") / 1000 ))°C"
-          done
-
-          # Every other hwmon device that reports a temperature
-          for hwmon in /sys/class/hwmon/hwmon*; do
-            [ "$hwmon" = "$cpu_hwmon" ] && continue
-            [ -r "$hwmon/name" ] || continue
-            device=$(sensor_name "$(cat "$hwmon/name")")
-            for input_file in "$hwmon"/temp*_input; do
-              [ -r "$input_file" ] || continue
-              label_file="''${input_file%_input}_label"
-              if [ -f "$label_file" ]; then
-                name="$device $(cat "$label_file")"
-              else
-                name="$device"
-              fi
-              tooltip="$tooltip"$'\n'"$name: $(( $(cat "$input_file") / 1000 ))°C"
-            done
-          done
-
-          # Thermal zones cover sensors with no hwmon entry (WiFi, skin, charger)
-          for zone_dir in /sys/class/thermal/thermal_zone*; do
-            [ -r "$zone_dir/type" ] || continue
-            type=$(cat "$zone_dir/type")
-            # Skip zones already reported through hwmon and generic sensors
-            case "$type" in
-              acpitz|x86_pkg_temp|TCPU|TCPU_PCI|INT3400*|SEN*) continue ;;
-            esac
-            case "$type" in
-              TSKN) name="Skin" ;;
-              TMEM) name="Memory" ;;
-              CHRG) name="Charger" ;;
-              *)    name=$(sensor_name "$type") ;;
-            esac
-            tooltip="$tooltip"$'\n'"$name: $(( $(cat "$zone_dir/temp") / 1000 ))°C"
-          done
-
-          # Determine warning class
-          class=""
-          if [ "$cpu_c" -ge 80 ]; then
-            class="critical"
-          elif [ "$cpu_c" -ge 60 ]; then
-            class="warning"
-          fi
-
-          jq -nc --arg text "󰔏 ''${cpu_c}°C" --arg tooltip "$tooltip" --arg class "$class" \
-            '{text: $text, tooltip: $tooltip, class: $class}'
-        '';
-      };
-
       jsonFormat = pkgs.formats.json { };
 
       # Everything below reads the same under any compositor. What does not --
@@ -225,7 +70,6 @@
         ];
 
         modules-right = [
-          "custom/services"
           "cpu"
           "memory"
           "custom/temp"
@@ -250,7 +94,7 @@
         };
 
         "custom/backlight" = {
-          exec = "${backlight-script}/bin/waybar-backlight";
+          exec = lib.getExe backlight;
           format = "{}";
           return-type = "json";
           interval = 15;
@@ -258,17 +102,7 @@
           on-click-middle = "${pkgs.brightnessctl}/bin/brightnessctl set 50%";
           on-click-right = "${pkgs.brightnessctl}/bin/brightnessctl set 10%";
           on-scroll-up = "${pkgs.brightnessctl}/bin/brightnessctl set 5%+";
-          on-scroll-down = pkgs.writeShellScript "backlight-down" ''
-            max=$(${pkgs.brightnessctl}/bin/brightnessctl max)
-            min=$((max * 5 / 100))
-            current=$(${pkgs.brightnessctl}/bin/brightnessctl get)
-            step=$((max * 5 / 100))
-            target=$((current - step))
-            if [ "$target" -lt "$min" ]; then
-              target=$min
-            fi
-            ${pkgs.brightnessctl}/bin/brightnessctl set "$target"
-          '';
+          on-scroll-down = lib.getExe backlightDown;
         };
 
         power-profiles-daemon = {
@@ -378,7 +212,7 @@
         "custom/temp" = {
           format = "{}";
           return-type = "json";
-          exec = "${temp-script}/bin/waybar-temp";
+          exec = lib.getExe temp;
           interval = 15;
         };
 
@@ -387,13 +221,6 @@
           return-type = "json";
           exec = lib.getExe gpu;
           interval = 10;
-        };
-
-        "custom/services" = {
-          format = "{}";
-          return-type = "json";
-          exec = lib.getExe services;
-          interval = 15;
         };
 
         "custom/weather-f" = {

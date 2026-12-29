@@ -14,7 +14,7 @@ See `session/AGENTS.md` for session scoping (`den.session.anchors`, `den-session
 
 ## Choosing a bar
 
-`den.desktop.bar` picks the renderer — `"waybar"` (default) or `"ironbar"` — and
+`den.desktop.bar` picks the renderer — `"ironbar"` (default) or `"waybar"` — and
 the enum values are the Home Manager module names, so `nixos.session-wayland`
 pushes the match at every user. It is host-level and single-valued for the same
 reason `loginManager` is.
@@ -24,7 +24,7 @@ reason `loginManager` is.
 
 The two producers are `WantedBy=ironbar.service` and `PartOf` it, split into two because their cadences differ by 180× (a 10s curl timeout in the 900s weather fetch must not stall the 5s GPU reading).
 
-Ironbar is not the default because it adds a substantial closure on top of waybar; a host can set `den.desktop.barsInstalled = [ "waybar" "ironbar" ]` when comparing both. Each renderer hangs the `Install.WantedBy` of its main unit on `den.session.activeBar` matching its own name, and `session-anchors` asserts the topology.
+A host can set `den.desktop.barsInstalled = [ "waybar" "ironbar" ]` when comparing both. Each renderer hangs the `Install.WantedBy` of its main unit on `den.session.activeBar` matching its own name, and `session-anchors` asserts the topology.
 
 | | waybar | ironbar |
 |---|---|---|
@@ -34,7 +34,7 @@ Ironbar is not the default because it adds a substantial closure on top of wayba
 | the way out of that | scope modules per output, or cache | **ironvars** |
 | toolkit | GTK3 | GTK4 |
 
-**Ironbar does *not* fix per-monitor duplication by existing** — both renderers run a polled script once per output (as do yambar, eww, quickshell). What ironbar has instead is [**ironvars**](https://github.com/JakeStanger/ironbar/wiki/ironvars): global values set over IPC (`ironbar var set KEY VALUE`) and referenced as `#name`. `features/desktop/ironbar.nix` has **no polling module at all**: GPU, weather, failed-unit, and power-profile readings come from the two producer services, and `set_var` swallows failure because a producer can beat the daemon to the socket at login despite `After=ironbar.service`.
+**Ironbar does *not* fix per-monitor duplication by existing** — both renderers run a polled script once per output (as do yambar, eww, quickshell). What ironbar has instead is [**ironvars**](https://github.com/JakeStanger/ironbar/wiki/ironvars): global values set over IPC (`ironbar var set KEY VALUE`) and referenced as `#name`, plus `ironbar style add-class`/`remove-class` to toggle warning/critical classes across all monitors at once. `features/desktop/ironbar.nix` has **no polling module at all**: CPU, memory, temp, GPU, weather, backlight, scratchpad, privacy, gamemode, failed-unit, and power-profile readings come from the two producer services, and `set_var`/`set_class` swallow failure because a producer can beat the daemon to the socket at login despite `After=ironbar.service`.
 
 Five more things that shaped the ironbar file:
 
@@ -51,20 +51,17 @@ Five more things that shaped the ironbar file:
   matrix is per module — `workspaces` is sway/hyprland, `bindmode` is
   sway/hyprland — so `supportedBy` in the file mirrors that and drops a module
   the moment a host installs a session that cannot serve it.
-- **Native modules replace two of waybar's three exec widgets**: `brightness`
-  for `custom/backlight`, and `sys_info` for cpu, memory *and* `custom/temp`.
-  Note `{temp_c}` with no sensor reduces
-  with `max`, so it is the hottest sensor on the board, not waybar's package
-  reading — expect a couple of degrees' difference. Nothing replaces `privacy`,
-  `gamemode` or `sway/scratchpad`.
-- **The styling is ironbar's own `minimal` theme, on purpose** — the module
-  writes no CSS at all while the renderer is still being judged. **That is not
-  the same as omitting `-t`**, which is the trap: with no theme ironbar derives
-  `style.css` from the config's *parent directory* — a store path, which has
-  none — then logs `styles at '/nix/store/style.css' not found`, raises its error
-  level, and falls back to the minimal theme anyway. So the look would be
-  identical and `--validate-config` would exit 1, taking `ironbar-config` with
-  it. Restyling means adding a `styleFile` back and pointing `-t` at it.
+- **Native modules stay for interactive/compositor widgets** (`workspaces`,
+  `bindmode`, `focused`, `music`, `clock`, `volume`, `battery`, `tray`), while
+  polled metrics and missing native widgets (`scratchpad`, `privacy`,
+  `gamemode`, `cpu`, `memory`, `temp`, `gpu`, `backlight`,
+  `alerts`, `power-profile`, `weather`) are pushed once via `ironbar-vars` /
+  `ironbar-weather`. `battery` and `backlight` both hide on AC via
+  `#on_battery`.
+- **Styling uses `_ironbar-style.css` + Stylix's palette via `-t ${styleFile}`**
+  (mirroring `_waybar-style.css`). **Never omit `-t`**: with no `-t` ironbar
+  derives `style.css` from the config's *parent directory* — a store path, which
+  has none — logs an error, and fails `--validate-config`.
 - **The clock module cannot show a second timezone.** `ClockModule`
   (`src/modules/clock.rs`) is hardcoded to `chrono::Local` and `chrono-tz` is not
   even a dependency, so a second `{ type = "clock"; }` prints local time twice.
@@ -74,10 +71,11 @@ Five more things that shaped the ironbar file:
   module gets and wants `%a` in its format, since the point of a remote clock is
   a zone whose *date* differs. The bar carries the local clock alone.
 
-Both renderers take their GPU and weather numbers from **`self.lib.barScripts`**
-(`features/desktop/bar-scripts.nix`), a function of `pkgs` rather than a module,
-so switching bars cannot change what the bar says. waybar consumes their JSON
-directly; ironbar pipes `.text`/`.tooltip` into ironvars.
+Both renderers take their GPU, weather, temperature and backlight
+readings from **`self.lib.barScripts`** (`features/desktop/bar-scripts.nix`), a
+function of `pkgs` rather than a module, so switching bars cannot change what
+the bar says. waybar consumes their JSON directly; ironbar pipes `.text`,
+`.tooltip` and `.class` into ironvars and dynamic classes.
 
 `ironbar --validate-config` rejects unknown fields and bad enum variants and
 needs no display, so the generated config goes through it in the

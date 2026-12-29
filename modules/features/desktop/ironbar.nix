@@ -14,7 +14,39 @@
       ...
     }:
     let
-      inherit (self.lib.barScripts pkgs) gpu services weather;
+      inherit (self.lib.barScripts pkgs)
+        backlight
+        backlightDown
+        gpu
+        temp
+        weather
+        ;
+
+      # Use Stylix's palette when theme.nix is imported; fall back to Catppuccin
+      # Mocha in minimal test VMs that import sway without bundle-desktop.
+      defaultColors = {
+        base00-rgb-r = "30";
+        base00-rgb-g = "30";
+        base00-rgb-b = "46";
+        withHashtag = {
+          base00 = "#1e1e2e";
+          base01 = "#181825";
+          base02 = "#313244";
+          base04 = "#585b70";
+          base05 = "#cdd6f4";
+          base07 = "#b4befe";
+          base08 = "#f38ba8";
+          base09 = "#fab387";
+          base0A = "#f9e2af";
+          base0B = "#a6e3a1";
+          base0C = "#94e2d5";
+          base0D = "#89b4fa";
+          base0E = "#cba6f7";
+          base0F = "#f2cdcd";
+        };
+      };
+      c = if config.lib ? stylix then config.lib.stylix.colors else defaultColors;
+      h = c.withHashtag;
 
       jsonFormat = pkgs.formats.json { };
       ironbar = lib.getExe pkgs.ironbar;
@@ -47,10 +79,9 @@
         module:
         lib.optional (lib.all (id: lib.elem id supportedBy.${module.type}) installedSessions) module;
 
-      # Everything the native modules cannot report, produced once and pushed
-      # to every bar as an ironvar. This is the whole reason a second renderer
-      # is worth having: `ironbar var set` is one process for N monitors, where
-      # a script module is N processes.
+      # Everything polled once and pushed to every bar as an ironvar (plus
+      # dynamic warning/critical classes via `ironbar style`). One process for N
+      # monitors, where a script module is N processes.
       #
       # A producer hangs off the bar rather than the session, so the session
       # wants one unit and `systemctl --user start ironbar` brings the lot.
@@ -58,9 +89,28 @@
         {
           name,
           interval,
+          batteryInterval ? interval,
           packages ? [ ],
+          init ? "",
           body,
         }:
+        let
+          sleepCmd =
+            if batteryInterval == interval then
+              "sleep ${toString interval}"
+            else
+              ''
+                poll_sleep=${toString interval}
+                for ps in /sys/class/power_supply/BAT*; do
+                  [ -d "$ps" ] || continue
+                  if [ "$(cat "$ps/status" 2>/dev/null || true)" = "Discharging" ]; then
+                    poll_sleep=${toString batteryInterval}
+                    break
+                  fi
+                done
+                sleep "$poll_sleep"
+              '';
+        in
         {
           Unit = {
             Description = "Ironbar values for ${name}";
@@ -71,15 +121,24 @@
             ExecStart = lib.getExe (
               pkgs.writeShellApplication {
                 name = "ironbar-${name}";
-                runtimeInputs = [ pkgs.jq ] ++ packages;
+                runtimeInputs = [
+                  pkgs.coreutils
+                  pkgs.jq
+                ]
+                ++ packages;
                 text = ''
-                  # Tolerant on purpose: a producer outlives any one bar
-                  # process, and at session start it can beat the daemon to
-                  # the socket.
-                  set_var() { ${ironbar} var set "$1" "$2" >/dev/null || true; }
+                  # Wait until ironbar's IPC socket is accepting requests so
+                  # long-interval producers (like weather) do not lose tick 1
+                  # and then sleep for 15 minutes.
+                  until ${ironbar} ping >/dev/null 2>&1; do
+                    sleep 0.2
+                  done
+
+                  set_var() { ${ironbar} var set "$1" "$2" >/dev/null 2>&1 || true; }
+                  ${init}
                   while :; do
                     ${body}
-                    sleep ${toString interval}
+                    ${sleepCmd}
                   done
                 '';
               }
@@ -89,20 +148,99 @@
           Install.WantedBy = [ "ironbar.service" ];
         };
 
+      backlightAction = pkgs.writeShellApplication {
+        name = "ironbar-backlight-action";
+        runtimeInputs = with pkgs; [
+          brightnessctl
+          jq
+        ];
+        text = ''
+          case "''${1:-}" in
+            down) ${lib.getExe backlightDown} ;;
+            *)    brightnessctl set "$1" >/dev/null ;;
+          esac
+          out=$(${lib.getExe backlight})
+          ${ironbar} var set backlight "$(jq -r .text <<<"$out")" >/dev/null 2>&1 || true
+          ${ironbar} var set backlight_tooltip "$(jq -r .tooltip <<<"$out")" >/dev/null 2>&1 || true
+        '';
+      };
+
+      weatherRefresh = pkgs.writeShellApplication {
+        name = "ironbar-weather-refresh";
+        runtimeInputs = [ pkgs.jq ];
+        text = ''
+          rm -f /tmp/bar-weather-cache.json
+          w_out=$(${lib.getExe weather} both)
+          ${ironbar} var set weather_c "$(jq -r '.c.text // ""' <<<"$w_out")" >/dev/null 2>&1 || true
+          ${ironbar} var set weather_tooltip_c "$(jq -r '.c.tooltip // ""' <<<"$w_out")" >/dev/null 2>&1 || true
+          ${ironbar} var set weather_f "$(jq -r '.f.text // ""' <<<"$w_out")" >/dev/null 2>&1 || true
+          ${ironbar} var set weather_tooltip_f "$(jq -r '.f.tooltip // ""' <<<"$w_out")" >/dev/null 2>&1 || true
+        '';
+      };
+
+      powerProfileCycle = pkgs.writeShellApplication {
+        name = "ironbar-power-profile-cycle";
+        runtimeInputs = with pkgs; [
+          gnugrep
+          power-profiles-daemon
+        ];
+        text = ''
+          current=$(powerprofilesctl get 2>/dev/null || true)
+          [ -n "$current" ] || exit 0
+          has_perf=false
+          if powerprofilesctl list 2>/dev/null | grep -q 'performance:'; then
+            has_perf=true
+          fi
+          case "$current" in
+            power-saver) next="balanced" ;;
+            balanced)
+              if [ "$has_perf" = true ]; then next="performance"; else next="power-saver"; fi
+              ;;
+            *) next="power-saver" ;;
+          esac
+          powerprofilesctl set "$next" 2>/dev/null || exit 0
+          case "$next" in
+            performance) icon="󰓅" ;;
+            balanced)    icon="󰾅" ;;
+            power-saver) icon="󰾆" ;;
+            *)           icon="" ;;
+          esac
+          ${ironbar} var set power_profile "$icon" >/dev/null 2>&1 || true
+          ${ironbar} var set power_profile_tooltip "Power profile: $next" >/dev/null 2>&1 || true
+        '';
+      };
+
       settings = {
         position = "top";
         height = 30;
+        popup_autohide = true;
 
         ironvar_defaults = {
+          scratchpad = "";
+          scratchpad_tooltip = "";
+          weather_c = "";
+          weather_tooltip_c = "";
+          weather_f = "";
+          weather_tooltip_f = "";
+          alerts = "";
+          alerts_tooltip = "";
+          privacy = "";
+          privacy_tooltip = "";
+          mic_active = "";
+          gamemode = "";
+          gamemode_tooltip = "";
+          cpu = "";
+          memory = "";
+          memory_tooltip = "";
+          temp = "";
+          temp_tooltip = "";
           gpu = "";
           gpu_tooltip = "";
-          services = "";
-          services_tooltip = "";
-          alerts = "";
+          on_battery = "";
+          backlight = "";
+          backlight_tooltip = "";
           power_profile = "";
-          weather_c = "";
-          weather_f = "";
-          weather_tooltip = "";
+          power_profile_tooltip = "";
         };
 
         start =
@@ -110,14 +248,33 @@
           ++ whereSupported { type = "bindmode"; }
           ++ [
             {
-              type = "focused";
+              type = "label";
+              name = "scratchpad";
+              label = "#scratchpad";
+              tooltip = "#scratchpad_tooltip";
+              show_if = "#scratchpad";
+            }
+            {
+              type = "music";
+              format = "{title} - {artist}";
+              show_status_icon = true;
+              icons = {
+                play = "󰐊";
+                pause = "󰏤";
+              };
               truncate = {
                 mode = "end";
                 max_length = 45;
               };
+              on_click_middle = "${pkgs.playerctl}/bin/playerctl previous";
+              on_click_right = "${pkgs.playerctl}/bin/playerctl next";
+              on_scroll_up = "${pkgs.playerctl}/bin/playerctl volume 0.05+";
+              on_scroll_down = "${pkgs.playerctl}/bin/playerctl volume 0.05-";
             }
             {
-              type = "music";
+              type = "focused";
+              show_icon = false;
+              show_title = true;
               truncate = {
                 mode = "end";
                 max_length = 45;
@@ -130,18 +287,34 @@
             type = "label";
             name = "weather-c";
             label = "#weather_c";
-            tooltip = "#weather_tooltip";
+            tooltip = "#weather_tooltip_c";
             show_if = "#weather_c";
+            on_click_left = lib.getExe weatherRefresh;
           }
           {
             type = "label";
             name = "alerts";
             label = "#alerts";
+            tooltip = "#alerts_tooltip";
             show_if = "#alerts";
           }
           {
+            type = "label";
+            name = "privacy";
+            label = "#privacy";
+            tooltip = "#privacy_tooltip";
+            show_if = "#privacy";
+          }
+          {
+            type = "label";
+            name = "gamemode";
+            label = "#gamemode";
+            tooltip = "#gamemode_tooltip";
+            show_if = "#gamemode";
+          }
+          {
             type = "clock";
-            format = "%I:%M %p";
+            format = "󰥔 %I:%M %p";
             format_popup = "%A, %B %d, %Y (%r)";
             show_week_numbers = true;
           }
@@ -149,33 +322,32 @@
             type = "label";
             name = "weather-f";
             label = "#weather_f";
-            tooltip = "#weather_tooltip";
+            tooltip = "#weather_tooltip_f";
             show_if = "#weather_f";
+            on_click_left = lib.getExe weatherRefresh;
           }
         ];
 
         end = [
           {
             type = "label";
-            name = "services";
-            label = "#services";
-            tooltip = "#services_tooltip";
-            show_if = "#services";
+            name = "cpu";
+            label = "#cpu";
+            show_if = "#cpu";
           }
           {
-            type = "sys_info";
-            # temp_c with no sensor reduces with `max`, so this is the hottest
-            # sensor on the board rather than waybar's package reading.
-            format = [
-              "󰘚 {cpu_percent}%"
-              "󰍛 {memory_percent}%"
-              "󰔏 {temp_c}°C"
-            ];
-            interval = {
-              cpu = 5;
-              memory = 5;
-              temps = 5;
-            };
+            type = "label";
+            name = "memory";
+            label = "#memory";
+            tooltip = "#memory_tooltip";
+            show_if = "#memory";
+          }
+          {
+            type = "label";
+            name = "temp";
+            label = "#temp";
+            tooltip = "#temp_tooltip";
+            show_if = "#temp";
           }
           {
             type = "label";
@@ -184,20 +356,132 @@
             tooltip = "#gpu_tooltip";
             show_if = "#gpu";
           }
-          { type = "volume"; }
-          { type = "battery"; }
-          { type = "brightness"; }
+          {
+            type = "volume";
+            show_sinks = true;
+            show_sources = false;
+            format = "{percentage}% {icon}";
+            mute_format = "{icon}";
+            max_volume = 125;
+            icons = {
+              volume = "󰕾";
+              muted = "󰝟";
+            };
+            profiles = {
+              medium = {
+                when = 66.66;
+                icons.volume = "󰖀";
+              };
+              low = {
+                when = 33.33;
+                icons.volume = "󰕿";
+              };
+            };
+            on_click_right = "${pkgs.wireplumber}/bin/wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
+            on_scroll_up = "${pkgs.wireplumber}/bin/wpctl set-volume -l 1.25 @DEFAULT_AUDIO_SINK@ 5%+";
+            on_scroll_down = "${pkgs.wireplumber}/bin/wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-";
+          }
+          {
+            type = "volume";
+            show_sinks = false;
+            show_sources = true;
+            show_if = "#mic_active";
+            format = "{percentage}% {icon}";
+            mute_format = "{icon}";
+            on_click_right = "${pkgs.wireplumber}/bin/wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
+            on_scroll_up = "${pkgs.wireplumber}/bin/wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SOURCE@ 5%+";
+            on_scroll_down = "${pkgs.wireplumber}/bin/wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 5%-";
+          }
+          {
+            type = "battery";
+            show_icon = false;
+            show_label = true;
+            show_if = "#on_battery";
+            format = "󰁹 {percentage}%";
+            use_default_profiles = false;
+            profiles = {
+              high = {
+                when = {
+                  percent = 90;
+                  charging = false;
+                };
+                format = "󰂁 {percentage}%";
+              };
+              medium = {
+                when = {
+                  percent = 60;
+                  charging = false;
+                };
+                format = "󰁾 {percentage}%";
+              };
+              warning = {
+                when = {
+                  percent = 30;
+                  charging = false;
+                };
+                format = "󰁼 {percentage}%";
+              };
+              critical = {
+                when = {
+                  percent = 15;
+                  charging = false;
+                };
+                format = "󰁺 {percentage}%";
+              };
+            };
+          }
+          {
+            type = "label";
+            name = "backlight";
+            label = "#backlight";
+            tooltip = "#backlight_tooltip";
+            show_if = "#backlight";
+            on_click_left = "${lib.getExe backlightAction} 100%";
+            on_click_middle = "${lib.getExe backlightAction} 50%";
+            on_click_right = "${lib.getExe backlightAction} 10%";
+            on_scroll_up = "${lib.getExe backlightAction} 5%+";
+            on_scroll_down = "${lib.getExe backlightAction} down";
+          }
           {
             type = "label";
             name = "power-profile";
             label = "#power_profile";
+            tooltip = "#power_profile_tooltip";
             show_if = "#power_profile";
+            on_click_left = lib.getExe powerProfileCycle;
           }
-          { type = "tray"; }
+          {
+            type = "tray";
+            icon_size = 16;
+          }
         ];
       };
 
       configFile = jsonFormat.generate "ironbar-config.json" settings;
+
+      styleFile = pkgs.writeText "ironbar-style.css" ''
+        @define-color base ${h.base00};
+        @define-color mantle ${h.base01};
+        @define-color surface0 ${h.base02};
+        @define-color text ${h.base05};
+        @define-color subtext0 ${h.base04};
+        @define-color blue ${h.base0D};
+        @define-color lavender ${h.base07};
+        @define-color green ${h.base0B};
+        @define-color yellow ${h.base0A};
+        @define-color red ${h.base08};
+        @define-color peach ${h.base09};
+        @define-color mauve ${h.base0E};
+        @define-color teal ${h.base0C};
+        @define-color sky ${h.base0C};
+        @define-color pink ${h.base0F};
+
+        #bar {
+          background-color: rgba(${c.base00-rgb-r}, ${c.base00-rgb-g}, ${c.base00-rgb-b}, 0.85);
+        }
+
+        ${builtins.readFile ./_ironbar-style.css}
+      '';
     in
     {
       key = "den:homeManager.ironbar";
@@ -205,8 +489,11 @@
 
       home.packages = [ pkgs.ironbar ];
 
-      # For running the bar by hand; the unit names the store path.
-      xdg.configFile."ironbar/config.json".source = configFile;
+      # For running the bar by hand; the unit names the store paths.
+      xdg.configFile = {
+        "ironbar/config.json".source = configFile;
+        "ironbar/style.css".source = styleFile;
+      };
 
       systemd.user.services = {
         ironbar = {
@@ -216,15 +503,13 @@
             PartOf = [ sessionTarget ];
             After = [ sessionTarget ];
             ConditionEnvironment = "WAYLAND_DISPLAY";
-            X-Reload-Triggers = [ "${configFile}" ];
+            X-Reload-Triggers = [
+              "${configFile}"
+              "${styleFile}"
+            ];
           };
           Service = {
-            # `minimal` is one of ironbar's two built-in stylesheets. Naming it
-            # is not the same as omitting -t: with no theme ironbar looks for a
-            # style.css next to the config, logs an error when the store path
-            # has none, and falls back here anyway -- which would also fail
-            # --validate-config.
-            ExecStart = "${ironbar} -c ${configFile} -t minimal";
+            ExecStart = "${ironbar} -c ${configFile} -t ${styleFile}";
             Restart = "on-failure";
           };
           Install.WantedBy = lib.optional active sessionTarget;
@@ -233,31 +518,315 @@
         ironbar-vars = varsService {
           name = "vars";
           interval = 5;
-          packages = with pkgs; [
-            coreutils
-            systemd
-            power-profiles-daemon
-          ];
+          batteryInterval = 15;
+          packages =
+            with pkgs;
+            [
+              coreutils
+              dbus
+              gawk
+              pipewire
+              power-profiles-daemon
+              systemd
+            ]
+            ++ lib.optional (lib.elem "sway" installedSessions) pkgs.sway;
+          init = ''
+            trap 'kill 0' EXIT
+            prev_cpu_total=0
+            prev_cpu_idle=0
+
+            strip_markup() {
+              jq -r '.tooltip
+                | gsub("<[^>]+>"; "")
+                | gsub("&amp;"; "&")
+                | gsub("&lt;"; "<")
+                | gsub("&gt;"; ">")
+                | gsub("&quot;"; "\"")
+                | gsub("&apos;"; "\u0027")' <<<"$1"
+            }
+
+            set_class() {
+              local module="$1" cls="$2"
+              if [ "$cls" = "warning" ]; then
+                ${ironbar} style add-class "$module" warning >/dev/null 2>&1 || true
+                ${ironbar} style remove-class "$module" critical >/dev/null 2>&1 || true
+              elif [ "$cls" = "critical" ]; then
+                ${ironbar} style add-class "$module" critical >/dev/null 2>&1 || true
+                ${ironbar} style remove-class "$module" warning >/dev/null 2>&1 || true
+              else
+                ${ironbar} style remove-class "$module" warning >/dev/null 2>&1 || true
+                ${ironbar} style remove-class "$module" critical >/dev/null 2>&1 || true
+              fi
+            }
+
+            update_backlight() {
+              local bl_out bl_text
+              bl_out=$(${lib.getExe backlight})
+              bl_text=$(jq -r .text <<<"$bl_out")
+              set_var backlight "$bl_text"
+              set_var backlight_tooltip "$(jq -r .tooltip <<<"$bl_out")"
+              if [ -n "$bl_text" ]; then
+                set_var on_battery "1"
+              else
+                set_var on_battery ""
+              fi
+            }
+
+            update_scratchpad() {
+              local sp_out
+              sp_out=$(swaymsg -t get_tree 2>/dev/null | jq -c '
+                [ .. | select(.name? == "__i3_scratch")
+                  | ((.floating_nodes // []) + (.nodes // []))[] ] as $nodes
+                | ($nodes | length) as $n
+                | if $n == 0 then { text: "", tooltip: "" }
+                  else {
+                    text: ((if $n == 1 then "󰖲" else "󰖯" end) + " \($n)"),
+                    tooltip: ($nodes | map("\(.app_id // .window_properties.class // "window"): \(.name // "")") | join("\n"))
+                  } end
+              ' 2>/dev/null || echo '{"text":"","tooltip":""}')
+              set_var scratchpad "$(jq -r .text <<<"$sp_out")"
+              set_var scratchpad_tooltip "$(jq -r .tooltip <<<"$sp_out")"
+            }
+
+            update_privacy() {
+              local priv_out
+              priv_out=$(pw-dump 2>/dev/null | jq -c '
+                [ .[] | select(.type == "PipeWire:Interface:Node" and .info.state == "running") ] as $nodes
+                | [ $nodes[] | select(.info.props."media.class" == "Stream/Input/Audio")
+                    | (.info.props."application.name" // .info.props."node.name" // "Audio In") ] as $audio
+                | [ $nodes[] | select(
+                      .info.props."media.class" == "Stream/Input/Video"
+                      and (((.info.props."node.name" // "") + " " + (.info.props."application.name" // "") + " " + (.info.props."media.name" // ""))
+                           | ascii_downcase | test("xdg-desktop-portal|screencast|screen"))
+                    ) | (.info.props."application.name" // .info.props."node.name" // "Screenshare") ] as $screen
+                | {
+                    mic_active: (if ($audio | length) > 0 then "1" else "" end),
+                    text: (
+                      (if ($screen | length) > 0 then ["󰍹"] else [] end)
+                      + (if ($audio | length) > 0 then ["󰍬"] else [] end)
+                      | join(" ")
+                    ),
+                    tooltip: (
+                      (if ($screen | length) > 0 then ["Screenshare: " + ($screen | unique | join(", "))] else [] end)
+                      + (if ($audio | length) > 0 then ["Audio In: " + ($audio | unique | join(", "))] else [] end)
+                      | join("\n")
+                    )
+                  }
+              ' 2>/dev/null || echo '{"mic_active":"","text":"","tooltip":""}')
+              set_var privacy "$(jq -r .text <<<"$priv_out")"
+              set_var privacy_tooltip "$(jq -r .tooltip <<<"$priv_out")"
+              set_var mic_active "$(jq -r .mic_active <<<"$priv_out")"
+            }
+
+            update_gamemode() {
+              local gm_count
+              gm_count=$(busctl --user get-property com.feralinteractive.GameMode \
+                /com/feralinteractive/GameMode com.feralinteractive.GameMode ClientCount 2>/dev/null \
+                | awk '{print $2}' || echo 0)
+              if [[ "$gm_count" =~ ^[0-9]+$ ]] && [ "$gm_count" -gt 0 ]; then
+                if [ "$gm_count" -gt 1 ]; then
+                  set_var gamemode "󰊴 $gm_count"
+                else
+                  set_var gamemode "󰊴"
+                fi
+                set_var gamemode_tooltip "GameMode active ($gm_count)"
+              else
+                set_var gamemode ""
+                set_var gamemode_tooltip ""
+              fi
+            }
+
+            update_alerts() {
+              local sys_failed usr_failed alerts_out
+              sys_failed=$(systemctl list-units --failed --output=json 2>/dev/null || echo '[]')
+              usr_failed=$(systemctl --user list-units --failed --output=json 2>/dev/null || echo '[]')
+              alerts_out=$(jq -nc --argjson s "$sys_failed" --argjson u "$usr_failed" '
+                (($s | map("system: " + .unit)) + ($u | map("user: " + .unit))) as $all
+                | if ($all | length) == 0 then { text: "", tooltip: "" }
+                  else { text: "󰒏 \($all | length)", tooltip: ($all | join("\n")) } end
+              ')
+              set_var alerts "$(jq -r .text <<<"$alerts_out")"
+              set_var alerts_tooltip "$(jq -r .tooltip <<<"$alerts_out")"
+            }
+
+            update_power_profile() {
+              local profile
+              profile=$(powerprofilesctl get 2>/dev/null || true)
+              case "$profile" in
+                performance) set_var power_profile "󰓅"; set_var power_profile_tooltip "Power profile: performance" ;;
+                balanced)    set_var power_profile "󰾅"; set_var power_profile_tooltip "Power profile: balanced" ;;
+                power-saver) set_var power_profile "󰾆"; set_var power_profile_tooltip "Power profile: power-saver" ;;
+                *)           set_var power_profile "";  set_var power_profile_tooltip "" ;;
+              esac
+            }
+
+            # Initial snapshot for event-driven widgets
+            update_backlight
+            update_privacy
+            update_gamemode
+            update_alerts
+            update_power_profile
+
+            # Event listener: Sway scratchpad
+            if [ -n "''${SWAYSOCK:-}" ] && command -v swaymsg >/dev/null 2>&1; then
+              update_scratchpad
+              (
+                while :; do
+                  swaymsg -t subscribe -m '["window"]' 2>/dev/null \
+                    | jq --unbuffered -r '.change // empty' 2>/dev/null \
+                    | while IFS= read -r change; do
+                      case "$change" in
+                        move|close|new|title|floating) update_scratchpad ;;
+                      esac
+                    done
+                  sleep 2
+                done
+              ) &
+            fi
+
+            # Event listener: PipeWire privacy & active mic
+            # Match added/changed/removed headers (changed/removed omit the
+            # PipeWire:Interface:Node type line) and debounce bursts.
+            (
+              while :; do
+                pw-mon -N -o -a -p 2>/dev/null | while IFS= read -r line; do
+                  case "$line" in
+                    added:*|changed:*|removed:*)
+                      while IFS= read -r -t 0.25 _; do :; done
+                      update_privacy
+                      ;;
+                  esac
+                done
+                sleep 2
+              done
+            ) &
+
+            # Event listener: GameMode
+            (
+              while :; do
+                busctl --user monitor --json=short \
+                  --match="type='signal',interface='org.freedesktop.DBus.Properties',path='/com/feralinteractive/GameMode'" \
+                  2>/dev/null | while IFS= read -r _; do
+                    update_gamemode
+                  done
+                sleep 2
+              done
+            ) &
+
+            # Event listener: Power profile (dbus-monitor uses AddMatch, which works unprivileged on the system bus)
+            (
+              while :; do
+                dbus-monitor --system --profile \
+                  "type='signal',interface='org.freedesktop.DBus.Properties',path='/org/freedesktop/UPower/PowerProfiles'" \
+                  2>/dev/null | while IFS= read -r line; do
+                    case "$line" in
+                      *PropertiesChanged*) update_power_profile ;;
+                    esac
+                  done
+                sleep 2
+              done
+            ) &
+
+            # Event listeners: systemd failed units (system + user)
+            (
+              while :; do
+                dbus-monitor --system \
+                  "type='signal',sender='org.freedesktop.systemd1',interface='org.freedesktop.DBus.Properties',path='/org/freedesktop/systemd1'" \
+                  2>/dev/null | while IFS= read -r line; do
+                    case "$line" in
+                      *NFailedUnits*) update_alerts ;;
+                    esac
+                  done
+                sleep 2
+              done
+            ) &
+            (
+              while :; do
+                busctl --user monitor --json=short \
+                  --match="type='signal',sender='org.freedesktop.systemd1',interface='org.freedesktop.DBus.Properties',path='/org/freedesktop/systemd1'" \
+                  2>/dev/null | while IFS= read -r line; do
+                    case "$line" in
+                      *NFailedUnits*) update_alerts ;;
+                    esac
+                  done
+                sleep 2
+              done
+            ) &
+
+            # Event listener: AC power & backlight changes
+            (
+              while :; do
+                udevadm monitor --udev --subsystem-match=power_supply --subsystem-match=backlight \
+                  2>/dev/null | while IFS= read -r line; do
+                    case "$line" in
+                      UDEV*)
+                        while IFS= read -r -t 0.2 _; do :; done
+                        update_backlight
+                        ;;
+                    esac
+                  done
+                sleep 2
+              done
+            ) &
+          '';
           body = ''
+            # CPU usage from /proc/stat delta
+            read -r _ u n s i io irq sirq st _ </proc/stat
+            cpu_idle=$((i + io))
+            cpu_total=$((u + n + s + i + io + irq + sirq + st))
+            if [ "$prev_cpu_total" -gt 0 ] && [ "$cpu_total" -gt "$prev_cpu_total" ]; then
+              diff_total=$((cpu_total - prev_cpu_total))
+              diff_idle=$((cpu_idle - prev_cpu_idle))
+              cpu_pct=$(((diff_total - diff_idle) * 100 / diff_total))
+            else
+              cpu_pct=0
+            fi
+            prev_cpu_total=$cpu_total
+            prev_cpu_idle=$cpu_idle
+            set_var cpu "󰘚 ''${cpu_pct}%"
+            if [ "$cpu_pct" -ge 90 ]; then
+              set_class cpu critical
+            elif [ "$cpu_pct" -ge 70 ]; then
+              set_class cpu warning
+            else
+              set_class cpu ""
+            fi
+
+            # Memory usage from /proc/meminfo
+            read -r mem_pct mem_used_gib mem_total_gib < <(awk '
+              /^MemTotal:/     { total = $2 }
+              /^MemAvailable:/ { avail = $2 }
+              END {
+                used = total - avail
+                pct = (total > 0) ? int(used * 100 / total + 0.5) : 0
+                printf "%d %.1f %.1f\n", pct, used / 1048576, total / 1048576
+              }
+            ' /proc/meminfo)
+            set_var memory "󰍛 ''${mem_pct}%"
+            set_var memory_tooltip "''${mem_used_gib}GiB / ''${mem_total_gib}GiB"
+            if [ "$mem_pct" -ge 90 ]; then
+              set_class memory critical
+            elif [ "$mem_pct" -ge 70 ]; then
+              set_class memory warning
+            else
+              set_class memory ""
+            fi
+
+            # Temperature (shared with waybar)
+            temp_out=$(${lib.getExe temp})
+            set_var temp "$(jq -r .text <<<"$temp_out")"
+            set_var temp_tooltip "$(jq -r .tooltip <<<"$temp_out")"
+            set_class temp "$(jq -r '.class // ""' <<<"$temp_out")"
+
+            # GPU (shared with waybar; ironbar tooltips are plain text)
             snapshot=$(${lib.getExe gpu})
             set_var gpu "$(jq -r .text <<<"$snapshot")"
-            set_var gpu_tooltip "$(jq -r .tooltip <<<"$snapshot")"
+            set_var gpu_tooltip "$(strip_markup "$snapshot")"
+            set_class gpu "$(jq -r '.class // ""' <<<"$snapshot")"
 
-            services_out=$(${lib.getExe services})
-            set_var services "$(jq -r .text <<<"$services_out")"
-            set_var services_tooltip "$(jq -r .tooltip <<<"$services_out")"
-
-            failed=$(systemctl list-units --failed --output=json | jq length)
-            failed=$((failed + $(systemctl --user list-units --failed --output=json | jq length)))
-            if [ "$failed" -gt 0 ]; then set_var alerts "󰒏 $failed"; else set_var alerts ""; fi
-
-            profile=$(powerprofilesctl get 2>/dev/null || true)
-            case "$profile" in
-              performance) set_var power_profile "󰓅" ;;
-              balanced)    set_var power_profile "󰾅" ;;
-              power-saver) set_var power_profile "󰾆" ;;
-              *)           set_var power_profile "" ;;
-            esac
+            # Fallback for keyboard brightness keys when the backlight driver
+            # does not emit udev change events (no-op on AC)
+            update_backlight
           '';
         };
 
@@ -267,9 +836,11 @@
           name = "weather";
           interval = 900;
           body = ''
-            set_var weather_c "$(${lib.getExe weather} c | jq -r .text)"
-            set_var weather_f "$(${lib.getExe weather} f | jq -r .text)"
-            set_var weather_tooltip "$(${lib.getExe weather} c | jq -r .tooltip)"
+            w_out=$(${lib.getExe weather} both)
+            set_var weather_c "$(jq -r '.c.text // ""' <<<"$w_out")"
+            set_var weather_tooltip_c "$(jq -r '.c.tooltip // ""' <<<"$w_out")"
+            set_var weather_f "$(jq -r '.f.text // ""' <<<"$w_out")"
+            set_var weather_tooltip_f "$(jq -r '.f.tooltip // ""' <<<"$w_out")"
           '';
         };
       };
