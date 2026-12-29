@@ -14,7 +14,6 @@
       bundle-desktop
       user-bbtux
       vpn
-      firefox
     ];
 
     # Only the additive desktop setting; the greeter and the default session are

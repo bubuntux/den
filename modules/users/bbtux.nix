@@ -9,6 +9,8 @@
   flake.modules = {
     homeManager.user-bbtux = {
       key = "den:homeManager.user-bbtux";
+      imports = [ self.modules.homeManager.firefox-bbtux ];
+
       # Git user configuration
       programs.git.settings.user = {
         name = "Julio Gutierrez";

@@ -14,7 +14,6 @@
       user-shari
       user-bbtux
       bundle-desktop
-      firefox
       # Kept on purpose: a machine somebody else uses is the one you most need
       # to reach remotely to fix or reconfigure without taking it away from them.
       openssh

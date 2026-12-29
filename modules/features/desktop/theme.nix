@@ -21,8 +21,6 @@
         stylix.targets = {
           # Keep custom Waybar CSS (colors are still driven by config.lib.stylix.colors).
           waybar.enable = false;
-          # Firefox follows GTK/dconf dark; Stylix's target requires explicit profileNames.
-          firefox.enable = false;
           # Neovim keeps its own onedark theme so standalone packages.neovim matches.
           nixvim.enable = false;
         };
