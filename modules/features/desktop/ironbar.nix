@@ -189,6 +189,53 @@
         '';
       };
 
+      worldClock = pkgs.writeShellApplication {
+        name = "ironbar-world-clock";
+        runtimeInputs = with pkgs; [
+          fuzzel
+          python3
+          wl-clipboard
+        ];
+        text = ''
+          selection=$(
+            TZDIR="${pkgs.tzdata}/share/zoneinfo" python3 - <<'PY' | fuzzel --dmenu --prompt "󰥔 " --font "${barFont}:size=14" --width 68 --lines 15 || true
+          from datetime import datetime, timezone
+          from zoneinfo import ZoneInfo
+
+          now = datetime.now(timezone.utc)
+          zones = {"UTC"}
+          with open("${pkgs.tzdata}/share/zoneinfo/zone1970.tab", encoding="utf-8") as f:
+              for line in f:
+                  if not line.startswith("#") and line.strip():
+                      zones.add(line.split("\t")[2].strip())
+
+          rows = []
+          for name in zones:
+              try:
+                  dt = now.astimezone(ZoneInfo(name))
+              except Exception:
+                  continue
+              offset = dt.utcoffset()
+              secs = int(offset.total_seconds()) if offset is not None else 0
+              sign = "+" if secs >= 0 else "-"
+              h, m = divmod(abs(secs) // 60, 60)
+              abbr = dt.tzname() or ""
+              rows.append((
+                  secs,
+                  name,
+                  f"{dt.strftime('%I:%M %p  %a')}  UTC{sign}{h:02d}:{m:02d}  {name} ({abbr})",
+              ))
+
+          for _, _, line in sorted(rows):
+              print(line)
+          PY
+          )
+          if [ -n "$selection" ]; then
+            printf '%s\n' "$selection" | wl-copy
+          fi
+        '';
+      };
+
       settings = {
         position = "top";
         height = 30;
@@ -296,6 +343,7 @@
             format = "󰥔 %I:%M %p";
             format_popup = "%A, %B %d, %Y (%r)";
             show_week_numbers = true;
+            on_click_right = lib.getExe worldClock;
           }
           {
             type = "label";
