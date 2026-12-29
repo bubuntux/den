@@ -28,6 +28,7 @@
       # Power management
       powerManagement.enable = true;
       services.power-profiles-daemon.enable = true;
+      services.upower.enable = true;
       networking.networkmanager.wifi.powersave = true;
       boot.kernel.sysctl."kernel.nmi_watchdog" = 0;
       services.udev.extraRules = ''
