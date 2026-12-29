@@ -19,6 +19,8 @@
     let
       c = config.lib.stylix.colors;
       h = c.withHashtag;
+      # Strip " Mono" so Nerd Font icons render at full size instead of single-cell width.
+      barFont = lib.removeSuffix " Mono" config.stylix.fonts.monospace.name;
 
       inherit (self.lib.barScripts pkgs h)
         backlight
@@ -265,7 +267,7 @@
         @define-color pink ${h.base0F};
 
         * {
-          font-family: "${config.stylix.fonts.monospace.name}", "Symbols Nerd Font", monospace;
+          font-family: "${barFont}", "Symbols Nerd Font", monospace;
           font-size: 13px;
         }
 
