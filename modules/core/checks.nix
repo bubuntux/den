@@ -233,6 +233,7 @@
             autoLoginUser = "shari";
             hmUsers = [
               "bbtux"
+              "leo"
               "shari"
             ];
           };
@@ -266,6 +267,7 @@
             autoLoginUser = null;
             hmUsers = [
               "bbtux"
+              "leo"
               "shari"
             ];
           };

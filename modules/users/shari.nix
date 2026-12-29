@@ -6,6 +6,25 @@
       { pkgs, ... }:
       {
         key = "den:homeManager.user-shari";
+        imports = [ self.modules.homeManager.firefox ];
+
+        den.firefox = {
+          profileName = "Sharai";
+          blockSets = [
+            {
+              setName = "Social media";
+              sites = [
+                "facebook.com"
+                "fb.com"
+                "instagram.com"
+              ];
+              limitMins = "60";
+              limitPeriod = "86400";
+              allowOverride = false;
+            }
+          ];
+        };
+
         home.packages = [ pkgs.google-chrome ];
       };
 

@@ -9,7 +9,35 @@
   flake.modules = {
     homeManager.user-bbtux = {
       key = "den:homeManager.user-bbtux";
-      imports = [ self.modules.homeManager.firefox-bbtux ];
+      imports = [ self.modules.homeManager.firefox ];
+
+      den.firefox.blockSets = [
+        {
+          setName = "Work hours";
+          sites = [
+            "news.ycombinator.com"
+            "x.com"
+            "youtube.com"
+          ];
+          times = "0900-1700";
+          days = [
+            false
+            true
+            true
+            true
+            true
+            true
+            false
+          ];
+        }
+        {
+          setName = "Daily budget";
+          sites = [ "reddit.com" ];
+          limitMins = "30";
+          limitPeriod = "86400";
+          allowOverride = false;
+        }
+      ];
 
       # Git user configuration
       programs.git.settings.user = {

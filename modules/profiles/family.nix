@@ -12,6 +12,7 @@
     key = "den:nixos.profile-family";
     imports = with self.modules.nixos; [
       user-shari
+      user-leo
       user-bbtux
       bundle-desktop
       # Kept on purpose: a machine somebody else uses is the one you most need

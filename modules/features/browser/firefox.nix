@@ -181,84 +181,100 @@ let
   # enforced rather than seeded: edits made in its own UI are undone on the next
   # wake.
 
-  # `days<N>` is a seven-element array indexed from Sunday.
-  weekdays = [
-    false
-    true
-    true
-    true
-    true
-    true
-    false
-  ];
   everyDay = builtins.genList (_: true) 7;
-
-  blockSets = [
-    {
-      setName = "Work hours";
-      sites = [
-        "news.ycombinator.com"
-        "x.com"
-        "youtube.com"
-      ];
-      times = "0900-1700";
-      days = weekdays;
-    }
-    {
-      setName = "Daily budget";
-      sites = [ "reddit.com" ];
-      limitMins = "30";
-      limitPeriod = "86400";
-      days = everyDay;
-      allowOverride = false;
-    }
-  ];
 
   # LeechBlock matches URLs against the compiled `blockRE<N>` and recompiles it
   # from `sites<N>` only when its options page is saved, so a managed site list
   # shipped without one blocks nothing. Mirrors `getRegExpSites` /
-  # `patternToRegExp` (common.js) for plain domains, with `matchSubdomains` on.
+  # `patternToRegExp` (common.js) for plain domains and `*`, with
+  # `matchSubdomains` on.
   blockRegExp =
     sites:
     let
-      escaped = site: builtins.replaceStrings [ "." ] [ "\\." ] (lib.removePrefix "www." site);
+      sitePattern =
+        site:
+        if site == "*" then
+          ".*"
+        else
+          "([^/]*\\.)?${builtins.replaceStrings [ "." ] [ "\\." ] (lib.removePrefix "www." site)}";
     in
-    "^(https?|file):\\/+([\\w:]+@)?("
-    + lib.concatMapStringsSep "|" (site: "([^/]*\\.)?${escaped site}") sites
-    + ")";
+    "^(https?|file):\\/+([\\w:]+@)?(" + lib.concatMapStringsSep "|" sitePattern sites + ")";
 
-  leechblockSettings = {
-    numSets = toString (builtins.length blockSets);
-    matchSubdomains = true;
-    # A set with no time limit counts down to the start of its next blocking
-    # window instead, so without a ceiling its timer is on screen all day.
-    timerMaxHours = "1";
-    # Stops the per-second sweep refreshing `tab.audible` for background tabs,
-    # so a set that ever turns on countAudio would undercount.
-    processActiveTabs = true;
-    # Temporary override: at most twice a day, each behind a fresh random
-    # 32-character code (`ora` 2). With `orm` blank the override page asks for
-    # the duration, so a holiday can take the whole day.
-    orm = "";
-    orln = "2";
-    orlp = "86400";
-    ora = "2";
-  }
-  // lib.mergeAttrsList (
-    lib.imap1 (set: opts: {
-      "setName${toString set}" = opts.setName;
-      "sites${toString set}" = lib.concatStringsSep " " opts.sites;
-      "blockRE${toString set}" = blockRegExp opts.sites;
-      "times${toString set}" = opts.times or "";
-      "limitMins${toString set}" = opts.limitMins or "";
-      "limitPeriod${toString set}" = opts.limitPeriod or "";
-      "days${toString set}" = opts.days;
-      # Off by default, and then a page already open when the window opens or
-      # the budget runs out stays usable until the next navigation.
-      "activeBlock${toString set}" = true;
-      "allowOverride${toString set}" = opts.allowOverride or true;
-    }) blockSets
-  );
+  mkLeechblockSettings =
+    blockSets:
+    let
+      anyOverride = builtins.any (opts: opts.allowOverride) blockSets;
+    in
+    {
+      numSets = toString (builtins.length blockSets);
+      matchSubdomains = true;
+      # A set with no time limit counts down to the start of its next blocking
+      # window instead, so without a ceiling its timer is on screen all day.
+      timerMaxHours = "1";
+      # Stops the per-second sweep refreshing `tab.audible` for background tabs,
+      # so a set that ever turns on countAudio would undercount.
+      processActiveTabs = true;
+      # Temporary override: at most twice a day, each behind a fresh random
+      # 32-character code (`ora` 2). With `orm` blank the override page asks for
+      # the duration, so a holiday can take the whole day.
+      orm = "";
+      orln = if anyOverride then "2" else "0";
+      orlp = "86400";
+      ora = "2";
+    }
+    // lib.mergeAttrsList (
+      lib.imap1 (set: opts: {
+        "setName${toString set}" = opts.setName;
+        "sites${toString set}" = lib.concatStringsSep " " opts.sites;
+        "blockRE${toString set}" = blockRegExp opts.sites;
+        "times${toString set}" = opts.times;
+        "limitMins${toString set}" = opts.limitMins;
+        "limitPeriod${toString set}" = opts.limitPeriod;
+        "days${toString set}" = opts.days;
+        # Off by default, and then a page already open when the window opens or
+        # the budget runs out stays usable until the next navigation.
+        "activeBlock${toString set}" = true;
+        "allowOverride${toString set}" = opts.allowOverride;
+      }) blockSets
+    );
+
+  blockSetType = lib.types.submodule {
+    options = {
+      setName = lib.mkOption {
+        type = lib.types.str;
+        description = "Display name of the LeechBlock NG block set.";
+      };
+      sites = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        description = "Domains (or \"*\" for all sites) matched by this block set.";
+      };
+      times = lib.mkOption {
+        type = lib.types.str;
+        default = "";
+        description = "Blocking time window in HHMM-HHMM format (empty for no schedule).";
+      };
+      limitMins = lib.mkOption {
+        type = lib.types.str;
+        default = "";
+        description = "Allowed minutes per limitPeriod (empty for no budget).";
+      };
+      limitPeriod = lib.mkOption {
+        type = lib.types.str;
+        default = "";
+        description = "Budget period in seconds (e.g. \"86400\" for one day).";
+      };
+      days = lib.mkOption {
+        type = lib.types.listOf lib.types.bool;
+        default = everyDay;
+        description = "Seven-element list indexed from Sunday indicating active days.";
+      };
+      allowOverride = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Whether this block set can be temporarily overridden.";
+      };
+    };
+  };
 
   amo = slug: "https://addons.mozilla.org/firefox/downloads/latest/${slug}/latest.xpi";
   forcedExtension =
@@ -320,6 +336,41 @@ let
     };
   };
 
+  defaultExtensions = {
+    "uBlock0@raymondhill.net" = forcedExtension "ublock-origin" {
+      default_area = "navbar";
+      private_browsing = true;
+    };
+    "78272b6fa58f4a1abaac99321d503a20@proton.me" = forcedExtension "proton-pass" {
+      default_area = "navbar";
+      private_browsing = true;
+    };
+    # Multi-Account Containers: private windows don't use containers.
+    "@testpilot-containers" = forcedExtension "multi-account-containers" {
+      default_area = "navbar";
+    };
+    "sponsorBlocker@ajay.app" = forcedExtension "sponsorblock" {
+      default_area = "menupanel";
+      private_browsing = true;
+    };
+    "myallychou@gmail.com" = forcedExtension "youtube-recommended-videos" {
+      default_area = "menupanel";
+      private_browsing = true;
+    };
+    "@contain-facebook" = forcedExtension "facebook-container" {
+      default_area = "menupanel";
+    };
+  };
+
+  leechblockExtension = {
+    # navbar so the remaining-time badge stays visible; without
+    # private_browsing a private window is a free pass.
+    "leechblockng@proginosko.com" = forcedExtension "leechblock-ng" {
+      default_area = "navbar";
+      private_browsing = true;
+    };
+  };
+
   ublockFilterLists = [
     "user-filters"
     "ublock-filters"
@@ -346,18 +397,36 @@ let
   };
 in
 {
-  flake.modules.homeManager.firefox-bbtux =
+  flake.modules.homeManager.firefox =
     {
+      config,
       pkgs,
       options,
       osConfig ? null,
       ...
     }:
     let
+      cfg = config.den.firefox;
       hasDesktop = (osConfig.den.desktop.environments or [ ]) != [ ];
+      hasBlockSets = cfg.blockSets != [ ];
     in
     {
-      key = "den:homeManager.firefox-bbtux";
+      key = "den:homeManager.firefox";
+
+      options.den.firefox = {
+        profileName = lib.mkOption {
+          type = lib.types.str;
+          default = config.home.username;
+          defaultText = lib.literalExpression "config.home.username";
+          description = "Firefox profile name managed by Home Manager and themed by Stylix.";
+        };
+
+        blockSets = lib.mkOption {
+          type = lib.types.listOf blockSetType;
+          default = [ ];
+          description = "LeechBlock NG block sets enforced via managed storage; omit to skip LeechBlock.";
+        };
+      };
 
       config = lib.mkMerge [
         (lib.mkIf hasDesktop {
@@ -367,45 +436,17 @@ in
             configPath = ".mozilla/firefox";
 
             policies = basePolicies // {
-              ExtensionSettings = {
-                "uBlock0@raymondhill.net" = forcedExtension "ublock-origin" {
-                  default_area = "navbar";
-                  private_browsing = true;
-                };
-                "78272b6fa58f4a1abaac99321d503a20@proton.me" = forcedExtension "proton-pass" {
-                  default_area = "navbar";
-                  private_browsing = true;
-                };
-                # Multi-Account Containers: private windows don't use containers.
-                "@testpilot-containers" = forcedExtension "multi-account-containers" {
-                  default_area = "navbar";
-                };
-                "sponsorBlocker@ajay.app" = forcedExtension "sponsorblock" {
-                  default_area = "menupanel";
-                  private_browsing = true;
-                };
-                "myallychou@gmail.com" = forcedExtension "youtube-recommended-videos" {
-                  default_area = "menupanel";
-                  private_browsing = true;
-                };
-                "@contain-facebook" = forcedExtension "facebook-container" {
-                  default_area = "menupanel";
-                };
-                # navbar so the remaining-time badge stays visible; without
-                # private_browsing a private window is a free pass.
-                "leechblockng@proginosko.com" = forcedExtension "leechblock-ng" {
-                  default_area = "navbar";
-                  private_browsing = true;
-                };
-              };
+              ExtensionSettings = defaultExtensions // lib.optionalAttrs hasBlockSets leechblockExtension;
 
               "3rdparty".Extensions = {
                 "uBlock0@raymondhill.net".adminSettings.selectedFilterLists = ublockFilterLists;
-                "leechblockng@proginosko.com" = leechblockSettings;
+              }
+              // lib.optionalAttrs hasBlockSets {
+                "leechblockng@proginosko.com" = mkLeechblockSettings cfg.blockSets;
               };
             };
 
-            profiles.bbtux = {
+            profiles.${cfg.profileName} = {
               id = 0;
               isDefault = true;
               settings = hardenedSettings;
@@ -417,10 +458,10 @@ in
         (lib.optionalAttrs (options ? stylix) (
           lib.mkIf hasDesktop {
             stylix.targets.firefox = {
-              profileNames = [ "bbtux" ];
+              profileNames = [ cfg.profileName ];
               firefoxGnomeTheme.enable = true;
             };
-            programs.firefox.profiles.bbtux.settings."gnomeTheme.hideSingleTab" = true;
+            programs.firefox.profiles.${cfg.profileName}.settings."gnomeTheme.hideSingleTab" = true;
           }
         ))
       ];
