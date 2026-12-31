@@ -146,6 +146,69 @@ let
     "browser.newtabpage.activity-stream.showWeather" = false;
   };
 
+  toolbarLayout = {
+    "browser.uiCustomization.state" = builtins.toJSON {
+      placements = {
+        widget-overflow-fixed-list = [ ];
+        unified-extensions-area = [
+          "_testpilot-containers-browser-action"
+          "leechblockng_proginosko_com-browser-action"
+          "ublock0_raymondhill_net-browser-action"
+          "myallychou_gmail_com-browser-action"
+          "sponsorblocker_ajay_app-browser-action"
+          "_contain-facebook-browser-action"
+        ];
+        nav-bar = [
+          "sidebar-button"
+          "back-button"
+          "forward-button"
+          "stop-reload-button"
+          "customizableui-special-spring1"
+          "vertical-spacer"
+          "urlbar-container"
+          "new-tab-button"
+          "customizableui-special-spring2"
+          "downloads-button"
+          "fxa-toolbar-menu-button"
+          "unified-extensions-button"
+          "reset-pbm-toolbar-button"
+          "78272b6fa58f4a1abaac99321d503a20_proton_me-browser-action"
+        ];
+        toolbar-menubar = [ "menubar-items" ];
+        TabsToolbar = [
+          "tabbrowser-tabs"
+          "customizableui-special-spring3"
+          "alltabs-button"
+        ];
+        vertical-tabs = [ ];
+        PersonalToolbar = [ "personal-bookmarks" ];
+      };
+      seen = [
+        "save-to-pocket-button"
+        "developer-button"
+        "reset-pbm-toolbar-button"
+        "screenshot-button"
+        "myallychou_gmail_com-browser-action"
+        "sponsorblocker_ajay_app-browser-action"
+        "_testpilot-containers-browser-action"
+        "_contain-facebook-browser-action"
+        "ublock0_raymondhill_net-browser-action"
+        "78272b6fa58f4a1abaac99321d503a20_proton_me-browser-action"
+        "leechblockng_proginosko_com-browser-action"
+      ];
+      dirtyAreaCache = [
+        "nav-bar"
+        "vertical-tabs"
+        "PersonalToolbar"
+        "toolbar-menubar"
+        "TabsToolbar"
+        "unified-extensions-area"
+      ];
+      currentVersion = 28;
+      newElementCount = 5;
+    };
+  };
+
   # Fallback font lists (Stylix sets the primary font.name.*.x-western prefs).
   fonts = {
     "font.name-list.sans-serif.x-western" = "Roboto, Noto Sans, FiraCode Nerd Font Propo";
@@ -172,6 +235,7 @@ let
     // dns
     // ai
     // homeLayout
+    // toolbarLayout
     // fonts;
 
   # -- LeechBlock NG ----------------------------------------------------------
@@ -338,7 +402,7 @@ let
 
   defaultExtensions = {
     "uBlock0@raymondhill.net" = forcedExtension "ublock-origin" {
-      default_area = "navbar";
+      default_area = "menupanel";
       private_browsing = true;
     };
     "78272b6fa58f4a1abaac99321d503a20@proton.me" = forcedExtension "proton-pass" {
@@ -347,7 +411,7 @@ let
     };
     # Multi-Account Containers: private windows don't use containers.
     "@testpilot-containers" = forcedExtension "multi-account-containers" {
-      default_area = "navbar";
+      default_area = "menupanel";
     };
     "sponsorBlocker@ajay.app" = forcedExtension "sponsorblock" {
       default_area = "menupanel";
@@ -360,13 +424,15 @@ let
     "@contain-facebook" = forcedExtension "facebook-container" {
       default_area = "menupanel";
     };
+    "@contain-google" = forcedExtension "google-container" {
+      default_area = "menupanel";
+    };
   };
 
   leechblockExtension = {
-    # navbar so the remaining-time badge stays visible; without
-    # private_browsing a private window is a free pass.
+    # Without private_browsing a private window is a free pass.
     "leechblockng@proginosko.com" = forcedExtension "leechblock-ng" {
-      default_area = "navbar";
+      default_area = "menupanel";
       private_browsing = true;
     };
   };

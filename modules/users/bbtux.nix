@@ -39,6 +39,13 @@
         }
       ];
 
+      programs.firefox.policies.ExtensionSettings."{d7742d87-e61d-4b78-b8a1-b469842139fa}" = {
+        installation_mode = "force_installed";
+        install_url = "https://addons.mozilla.org/firefox/downloads/latest/vimium-ff/latest.xpi";
+        default_area = "menupanel";
+        private_browsing = true;
+      };
+
       # Git user configuration
       programs.git.settings.user = {
         name = "Julio Gutierrez";
