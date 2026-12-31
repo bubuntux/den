@@ -60,8 +60,8 @@
           image = pkgs.nixos-artwork.wallpapers.binary-black.gnomeFilePath;
 
           cursor = {
-            package = pkgs.bibata-cursors;
-            name = "Bibata-Modern-Classic";
+            package = pkgs.rose-pine-cursor;
+            name = "BreezeX-RosePine-Linux";
             size = 24;
           };
 
