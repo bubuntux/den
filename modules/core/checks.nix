@@ -26,6 +26,7 @@
         networking.hostName = "probe";
         system.stateVersion = "25.11";
         nixpkgs.hostPlatform = system;
+        users.allowNoPasswordLogin = true;
         users.users.bbtux.isNormalUser = true;
         users.users.shari.isNormalUser = true;
       };
