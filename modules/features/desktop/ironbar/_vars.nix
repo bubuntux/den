@@ -391,7 +391,22 @@
       up_str="''${up_m}m"
     fi
     set_var cpu_tooltip "$(printf 'Load: %s %s %s\nUptime: %s' "$load1" "$load5" "$load15" "$up_str")"
-    set_var clock_tooltip "$(printf '%(%A, %B %d, %Y)T' -1)"
+    tz_path=$(readlink -f /etc/localtime 2>/dev/null || true)
+    tz_name=''${tz_path##*/zoneinfo/}
+    date_line=$(printf '%(%A, %B %d, %Y)T' -1)
+    if [ -n "$tz_name" ] && [ "$tz_name" != "$tz_path" ]; then
+      tz_line=$(printf '%s (%(%Z)T)' "$tz_name" -1)
+    else
+      tz_line=$(printf '%(%Z)T' -1)
+    fi
+    if [ "''${#tz_line}" -lt "''${#date_line}" ]; then
+      tz_pad=$(((''${#date_line} - ''${#tz_line}) / 2))
+      tz_line=$(printf '%*s%s' "$tz_pad" "" "$tz_line")
+    elif [ "''${#date_line}" -lt "''${#tz_line}" ]; then
+      date_pad=$(((''${#tz_line} - ''${#date_line}) / 2))
+      date_line=$(printf '%*s%s' "$date_pad" "" "$date_line")
+    fi
+    set_var clock_tooltip "$(printf '%s\n%s' "$date_line" "$tz_line")"
     update_battery_tooltip
     if [ "$cpu_pct" -ge 90 ]; then
       set_class cpu critical
