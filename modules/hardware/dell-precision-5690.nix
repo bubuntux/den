@@ -137,6 +137,9 @@
         lib.mkIf config.hardware.nvidia-container-toolkit.enable
           {
             wantedBy = lib.mkForce [ ];
+            # Avoid failing live switches on NVIDIA driver bumps (NVML version
+            # mismatch until reboot loads the new kernel module).
+            restartIfChanged = false;
           };
     };
 }
