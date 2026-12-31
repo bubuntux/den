@@ -32,6 +32,8 @@
         "net.ipv4.tcp_congestion_control" = lib.mkDefault "bbr";
       };
 
+      users.mutableUsers = false;
+
       services.journald.settings.Journal.SystemMaxUse = lib.mkDefault "1G";
     };
 }
