@@ -233,6 +233,19 @@
         ];
       };
 
+      scratchpadSlots = lib.range 0 7;
+      alertSlots = lib.range 0 5;
+
+      powerProfileSet = pkgs.writeShellApplication {
+        name = "ironbar-power-profile-set";
+        runtimeInputs = [ pkgs.power-profiles-daemon ];
+        text = ''
+          target="''${1:-}"
+          [ -n "$target" ] || exit 0
+          powerprofilesctl set "$target" 2>/dev/null || exit 0
+        '';
+      };
+
       powerProfileCycle = pkgs.writeShellApplication {
         name = "ironbar-power-profile-cycle";
         runtimeInputs = with pkgs; [
@@ -254,14 +267,64 @@
             *) next="power-saver" ;;
           esac
           powerprofilesctl set "$next" 2>/dev/null || exit 0
-          case "$next" in
-            performance) icon="󰓅" ;;
-            balanced)    icon="󰾅" ;;
-            power-saver) icon="󰾆" ;;
-            *)           icon="" ;;
+        '';
+      };
+
+      scratchpadFocus = pkgs.writeShellApplication {
+        name = "ironbar-scratchpad-focus";
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.gnused
+        ]
+        ++ lib.optional (lib.elem "sway" installedSessions) pkgs.sway;
+        text = ''
+          idx="''${1:-}"
+          file="''${XDG_RUNTIME_DIR:-/tmp}/ironbar-scratchpad-ids"
+          [[ "$idx" =~ ^[0-9]+$ ]] && [ -r "$file" ] || exit 0
+          id=$(sed -n "$((idx + 1))p" "$file" 2>/dev/null || true)
+          [ -n "$id" ] || exit 0
+          swaymsg "[con_id=$id] scratchpad show" >/dev/null 2>&1 || true
+        '';
+      };
+
+      alertAction = pkgs.writeShellApplication {
+        name = "ironbar-alert-action";
+        runtimeInputs = with pkgs; [
+          coreutils
+          gnused
+          systemd
+          xdg-terminal-exec
+        ];
+        text = ''
+          action="''${1:-}"
+          idx="''${2:-}"
+          file="''${XDG_RUNTIME_DIR:-/tmp}/ironbar-alerts"
+          [[ "$idx" =~ ^[0-9]+$ ]] && [ -r "$file" ] || exit 0
+          entry=$(sed -n "$((idx + 1))p" "$file" 2>/dev/null || true)
+          [ -n "$entry" ] || exit 0
+          scope="''${entry%%	*}"
+          unit="''${entry#*	}"
+          [ -n "$unit" ] || exit 0
+
+          case "$action" in
+            logs)
+              if [ "$scope" = "user" ]; then
+                # shellcheck disable=SC2016
+                xdg-terminal-exec sh -c 'journalctl --user -u "$1" -n 100 --no-pager; printf "\nPress Enter to close..."; read -r _' _ "$unit" &
+              else
+                # shellcheck disable=SC2016
+                xdg-terminal-exec sh -c 'journalctl -u "$1" -n 100 --no-pager; printf "\nPress Enter to close..."; read -r _' _ "$unit" &
+              fi
+              ;;
+            restart)
+              if [ "$scope" = "user" ]; then
+                systemctl --user restart "$unit" >/dev/null 2>&1 || true
+              else
+                # shellcheck disable=SC2016
+                xdg-terminal-exec sh -c 'sudo systemctl restart "$1"; systemctl status "$1" --no-pager; printf "\nPress Enter to close..."; read -r _' _ "$unit" &
+              fi
+              ;;
           esac
-          ${ironbar} var set power_profile "$icon" >/dev/null 2>&1 || true
-          ${ironbar} var set power_profile_tooltip "Power profile: $next" >/dev/null 2>&1 || true
         '';
       };
 
@@ -320,12 +383,14 @@
         ironvar_defaults = {
           scratchpad = "";
           scratchpad_tooltip = "";
+          sp_more = "";
           weather_c = "";
           weather_tooltip_c = "";
           weather_f = "";
           weather_tooltip_f = "";
           alerts = "";
           alerts_tooltip = "";
+          alert_more = "";
           privacy = "";
           privacy_tooltip = "";
           mic_active = "";
@@ -342,12 +407,18 @@
           show_battery = "";
           power_profile = "";
           power_profile_tooltip = "";
+          pp_has_perf = "";
+          pp_label_performance = "󰓅  Performance";
+          pp_label_balanced = "󰾅  Balanced";
+          pp_label_power_saver = "󰾆  Power Saver";
         }
         // builtins.listToAttrs (
           lib.concatMap (u: map (k: lib.nameValuePair "weather_${u}_${k}" "") weatherPopupKeys) [
             "c"
             "f"
           ]
+          ++ map (i: lib.nameValuePair "sp_${toString i}" "") scratchpadSlots
+          ++ map (i: lib.nameValuePair "alert_${toString i}" "") alertSlots
         );
 
         start =
@@ -355,11 +426,47 @@
           ++ whereSupported { type = "bindmode"; }
           ++ [
             {
-              type = "label";
+              type = "custom";
               name = "scratchpad";
-              label = "#scratchpad";
-              tooltip = "#scratchpad_tooltip";
               show_if = "#scratchpad";
+              tooltip = "#scratchpad_tooltip";
+              bar = [
+                {
+                  type = "button";
+                  class = "scratchpad-btn";
+                  label = "#scratchpad";
+                  on_click = "popup:toggle";
+                }
+              ];
+              popup = [
+                {
+                  type = "box";
+                  orientation = "vertical";
+                  class = "menu-popup";
+                  widgets = [
+                    {
+                      type = "label";
+                      class = "menu-title";
+                      label = "Scratchpad";
+                    }
+                  ]
+                  ++ map (i: {
+                    type = "button";
+                    class = "menu-item";
+                    show_if = "#sp_${toString i}";
+                    label = "#sp_${toString i}";
+                    on_click = "!${lib.getExe scratchpadFocus} ${toString i}";
+                  }) scratchpadSlots
+                  ++ [
+                    {
+                      type = "label";
+                      class = "menu-more";
+                      show_if = "#sp_more";
+                      label = "#sp_more";
+                    }
+                  ];
+                }
+              ];
             }
             {
               type = "music";
@@ -392,11 +499,65 @@
         center = [
           (mkWeatherModule "c")
           {
-            type = "label";
+            type = "custom";
             name = "alerts";
-            label = "#alerts";
-            tooltip = "#alerts_tooltip";
             show_if = "#alerts";
+            tooltip = "#alerts_tooltip";
+            bar = [
+              {
+                type = "button";
+                class = "alerts-btn";
+                label = "#alerts";
+                on_click = "popup:toggle";
+              }
+            ];
+            popup = [
+              {
+                type = "box";
+                orientation = "vertical";
+                class = "menu-popup";
+                widgets = [
+                  {
+                    type = "label";
+                    class = "menu-title";
+                    label = "Failed Units";
+                  }
+                ]
+                ++ map (i: {
+                  type = "box";
+                  orientation = "horizontal";
+                  class = "alert-row";
+                  show_if = "#alert_${toString i}";
+                  widgets = [
+                    {
+                      type = "label";
+                      class = "alert-unit";
+                      label = "#alert_${toString i}";
+                    }
+                    {
+                      type = "button";
+                      class = "alert-action";
+                      label = "󰌱 Logs";
+                      on_click = "!${lib.getExe alertAction} logs ${toString i}";
+                    }
+                    {
+                      type = "button";
+                      class = "alert-action";
+                      label = "󰑓";
+                      on_click = "!${lib.getExe alertAction} restart ${toString i}";
+                    }
+                  ];
+                }) alertSlots
+                ++ [
+                  {
+                    type = "label";
+                    class = "menu-more";
+                    show_if = "#alert_more";
+                    label = "#alert_more";
+                  }
+                ];
+              }
+            ];
           }
           {
             type = "label";
@@ -553,12 +714,55 @@
             on_scroll_down = lib.getExe backlightDown;
           }
           {
-            type = "label";
+            type = "custom";
             name = "power-profile";
-            label = "#power_profile";
-            tooltip = "#power_profile_tooltip";
             show_if = "#power_profile";
-            on_click_left = lib.getExe powerProfileCycle;
+            tooltip = "#power_profile_tooltip";
+            on_click_right = lib.getExe powerProfileCycle;
+            bar = [
+              {
+                type = "button";
+                class = "power-profile-btn";
+                label = "#power_profile";
+                on_click = "popup:toggle";
+              }
+            ];
+            popup = [
+              {
+                type = "box";
+                orientation = "vertical";
+                class = "menu-popup";
+                widgets = [
+                  {
+                    type = "label";
+                    class = "menu-title";
+                    label = "Power Profile";
+                  }
+                  {
+                    type = "button";
+                    name = "pp-power-saver";
+                    class = "menu-item";
+                    label = "#pp_label_power_saver";
+                    on_click = "!${lib.getExe powerProfileSet} power-saver";
+                  }
+                  {
+                    type = "button";
+                    name = "pp-balanced";
+                    class = "menu-item";
+                    label = "#pp_label_balanced";
+                    on_click = "!${lib.getExe powerProfileSet} balanced";
+                  }
+                  {
+                    type = "button";
+                    name = "pp-performance";
+                    class = "menu-item";
+                    show_if = "#pp_has_perf";
+                    label = "#pp_label_performance";
+                    on_click = "!${lib.getExe powerProfileSet} performance";
+                  }
+                ];
+              }
+            ];
           }
           {
             type = "tray";
@@ -640,6 +844,7 @@
               coreutils
               dbus
               gawk
+              gnugrep
               pipewire
               power-profiles-daemon
               systemd
@@ -692,19 +897,29 @@
             }
 
             update_scratchpad() {
-              local sp_out
+              local sp_out i lbl
               sp_out=$(swaymsg -t get_tree 2>/dev/null | jq -c '
+                def trunc($n): if length > $n then .[0:($n - 1)] + "…" else . end;
                 [ .. | select(.name? == "__i3_scratch")
                   | ((.floating_nodes // []) + (.nodes // []))[] ] as $nodes
                 | ($nodes | length) as $n
-                | if $n == 0 then { text: "", tooltip: "" }
+                | if $n == 0 then { text: "", tooltip: "", ids: [], labels: [], more: "" }
                   else {
                     text: ((if $n == 1 then "󰖲" else "󰖯" end) + " \($n)"),
-                    tooltip: ($nodes | map("\(.app_id // .window_properties.class // "window"): \(.name // "")") | join("\n"))
+                    tooltip: ($nodes | map("\(.app_id // .window_properties.class // "window"): \(.name // "")") | join("\n")),
+                    ids: ($nodes[0:8] | map(.id)),
+                    labels: ($nodes[0:8] | map("\(.app_id // .window_properties.class // "window"): \(.name // "")" | trunc(42))),
+                    more: (if $n > 8 then "+\($n - 8) more" else "" end)
                   } end
-              ' 2>/dev/null || echo '{"text":"","tooltip":""}')
+              ' 2>/dev/null || echo '{"text":"","tooltip":"","ids":[],"labels":[],"more":""}')
               set_var scratchpad "$(jq -r .text <<<"$sp_out")"
               set_var scratchpad_tooltip "$(jq -r .tooltip <<<"$sp_out")"
+              set_var sp_more "$(jq -r .more <<<"$sp_out")"
+              jq -r '.ids[]' <<<"$sp_out" > "''${XDG_RUNTIME_DIR:-/tmp}/ironbar-scratchpad-ids" 2>/dev/null || true
+              for i in ${lib.concatMapStringsSep " " toString scratchpadSlots}; do
+                lbl=$(jq -r --argjson i "$i" '.labels[$i] // ""' <<<"$sp_out")
+                set_var "sp_$i" "$lbl"
+              done
             }
 
             update_privacy() {
@@ -756,27 +971,55 @@
             }
 
             update_alerts() {
-              local sys_failed usr_failed alerts_out
+              local sys_failed usr_failed alerts_out i lbl
               sys_failed=$(systemctl list-units --failed --output=json 2>/dev/null || echo '[]')
               usr_failed=$(systemctl --user list-units --failed --output=json 2>/dev/null || echo '[]')
-              alerts_out=$(jq -nc --argjson s "$sys_failed" --argjson u "$usr_failed" '
-                (($s | map("system: " + .unit)) + ($u | map("user: " + .unit))) as $all
-                | if ($all | length) == 0 then { text: "", tooltip: "" }
-                  else { text: "󰒏 \($all | length)", tooltip: ($all | join("\n")) } end
+              alerts_out=$(jq -nc --argjson s "$sys_failed" --argjson u "$usr_failed" --arg sub "${h.base04}" '
+                (($s | map({ scope: "system", tag: "sys", unit: .unit }))
+                 + ($u | map({ scope: "user", tag: "usr", unit: .unit }))) as $all
+                | ($all | length) as $n
+                | if $n == 0 then { text: "", tooltip: "", entries: [], labels: [], more: "" }
+                  else {
+                    text: "󰒏 \($n)",
+                    tooltip: ($all | map("\(.scope): \(.unit)") | join("\n")),
+                    entries: ($all[0:6] | map("\(.scope)\t\(.unit)")),
+                    labels: ($all[0:6] | map("<span color=\"\($sub)\">\(.tag)</span> \(.unit | @html)")),
+                    more: (if $n > 6 then "+\($n - 6) more" else "" end)
+                  } end
               ')
               set_var alerts "$(jq -r .text <<<"$alerts_out")"
               set_var alerts_tooltip "$(jq -r .tooltip <<<"$alerts_out")"
+              set_var alert_more "$(jq -r .more <<<"$alerts_out")"
+              jq -r '.entries[]' <<<"$alerts_out" > "''${XDG_RUNTIME_DIR:-/tmp}/ironbar-alerts" 2>/dev/null || true
+              for i in ${lib.concatMapStringsSep " " toString alertSlots}; do
+                lbl=$(jq -r --argjson i "$i" '.labels[$i] // ""' <<<"$alerts_out")
+                set_var "alert_$i" "$lbl"
+              done
             }
 
             update_power_profile() {
-              local profile
+              local profile has_perf=""
               profile=$(powerprofilesctl get 2>/dev/null || true)
+              if powerprofilesctl list 2>/dev/null | grep -q 'performance:'; then
+                has_perf="1"
+              fi
+              set_var pp_has_perf "$has_perf"
               case "$profile" in
                 performance) set_var power_profile "󰓅"; set_var power_profile_tooltip "Power profile: performance" ;;
                 balanced)    set_var power_profile "󰾅"; set_var power_profile_tooltip "Power profile: balanced" ;;
                 power-saver) set_var power_profile "󰾆"; set_var power_profile_tooltip "Power profile: power-saver" ;;
                 *)           set_var power_profile "";  set_var power_profile_tooltip "" ;;
               esac
+              set_var pp_label_performance "$([ "$profile" = "performance" ] && echo "󰓅  Performance  ✓" || echo "󰓅  Performance")"
+              set_var pp_label_balanced "$([ "$profile" = "balanced" ] && echo "󰾅  Balanced  ✓" || echo "󰾅  Balanced")"
+              set_var pp_label_power_saver "$([ "$profile" = "power-saver" ] && echo "󰾆  Power Saver  ✓" || echo "󰾆  Power Saver")"
+              for p in performance balanced power-saver; do
+                if [ "$profile" = "$p" ]; then
+                  ${ironbar} style add-class "pp-$p" active >/dev/null 2>&1 || true
+                else
+                  ${ironbar} style remove-class "pp-$p" active >/dev/null 2>&1 || true
+                fi
+              done
             }
 
             # Initial snapshot for event-driven widgets
