@@ -126,17 +126,111 @@
           Install.WantedBy = [ "ironbar.service" ];
         };
 
-      weatherRefresh = pkgs.writeShellApplication {
-        name = "ironbar-weather-refresh";
+      weatherPopupKeys = [
+        "hero"
+        "meta"
+        "metrics"
+        "h0"
+        "h1"
+        "h2"
+        "h3"
+        "h4"
+        "h5"
+        "daily"
+      ];
+
+      weatherPush = pkgs.writeShellApplication {
+        name = "ironbar-weather-push";
         runtimeInputs = [ pkgs.jq ];
         text = ''
-          rm -f /tmp/bar-weather-cache.json
           w_out=$(${lib.getExe weather} both)
-          ${ironbar} var set weather_c "$(jq -r '.c.text // ""' <<<"$w_out")" >/dev/null 2>&1 || true
-          ${ironbar} var set weather_tooltip_c "$(jq -r '.c.tooltip // ""' <<<"$w_out")" >/dev/null 2>&1 || true
-          ${ironbar} var set weather_f "$(jq -r '.f.text // ""' <<<"$w_out")" >/dev/null 2>&1 || true
-          ${ironbar} var set weather_tooltip_f "$(jq -r '.f.tooltip // ""' <<<"$w_out")" >/dev/null 2>&1 || true
+          for u in c f; do
+            ${ironbar} var set "weather_$u" "$(jq -r ".$u.text // \"\"" <<<"$w_out")" >/dev/null 2>&1 || true
+            ${ironbar} var set "weather_tooltip_$u" "$(jq -r ".$u.tooltip // \"\"" <<<"$w_out")" >/dev/null 2>&1 || true
+            for k in ${lib.concatStringsSep " " weatherPopupKeys}; do
+              ${ironbar} var set "weather_''${u}_''${k}" "$(jq -r ".$u.popup.$k // \"\"" <<<"$w_out")" >/dev/null 2>&1 || true
+            done
+          done
         '';
+      };
+
+      weatherRefresh = pkgs.writeShellApplication {
+        name = "ironbar-weather-refresh";
+        text = ''
+          rm -f /tmp/bar-weather-cache.json
+          exec ${lib.getExe weatherPush}
+        '';
+      };
+
+      mkWeatherModule = unit: {
+        type = "custom";
+        name = "weather-${unit}";
+        class = "weather";
+        show_if = "#weather_${unit}";
+        tooltip = "#weather_tooltip_${unit}";
+        on_click_right = lib.getExe weatherRefresh;
+        bar = [
+          {
+            type = "button";
+            name = "weather-${unit}-btn";
+            class = "weather-btn";
+            label = "#weather_${unit}";
+            on_click = "popup:toggle";
+          }
+        ];
+        popup = [
+          {
+            type = "box";
+            orientation = "vertical";
+            class = "weather-popup";
+            widgets = [
+              {
+                type = "box";
+                orientation = "horizontal";
+                class = "weather-header";
+                widgets = [
+                  {
+                    type = "label";
+                    class = "weather-hero";
+                    label = "#weather_${unit}_hero";
+                  }
+                  {
+                    type = "label";
+                    class = "weather-meta";
+                    label = "#weather_${unit}_meta";
+                  }
+                  {
+                    type = "button";
+                    class = "weather-refresh";
+                    label = "󰑓";
+                    on_click = "!${lib.getExe weatherRefresh}";
+                  }
+                ];
+              }
+              {
+                type = "label";
+                class = "weather-metrics";
+                label = "#weather_${unit}_metrics";
+              }
+              {
+                type = "box";
+                orientation = "horizontal";
+                class = "weather-hourly";
+                widgets = map (i: {
+                  type = "label";
+                  class = "weather-hour";
+                  justify = "center";
+                  label = "#weather_${unit}_h${toString i}";
+                }) (lib.range 0 5);
+              }
+              {
+                type = "label";
+                class = "weather-daily";
+                label = "#weather_${unit}_daily";
+              }
+            ];
+          }
+        ];
       };
 
       powerProfileCycle = pkgs.writeShellApplication {
@@ -248,7 +342,13 @@
           show_battery = "";
           power_profile = "";
           power_profile_tooltip = "";
-        };
+        }
+        // builtins.listToAttrs (
+          lib.concatMap (u: map (k: lib.nameValuePair "weather_${u}_${k}" "") weatherPopupKeys) [
+            "c"
+            "f"
+          ]
+        );
 
         start =
           whereSupported { type = "workspaces"; }
@@ -290,14 +390,7 @@
           ];
 
         center = [
-          {
-            type = "label";
-            name = "weather-c";
-            label = "#weather_c";
-            tooltip = "#weather_tooltip_c";
-            show_if = "#weather_c";
-            on_click_left = lib.getExe weatherRefresh;
-          }
+          (mkWeatherModule "c")
           {
             type = "label";
             name = "alerts";
@@ -326,14 +419,7 @@
             show_week_numbers = true;
             on_click_right = lib.getExe worldClock;
           }
-          {
-            type = "label";
-            name = "weather-f";
-            label = "#weather_f";
-            tooltip = "#weather_tooltip_f";
-            show_if = "#weather_f";
-            on_click_left = lib.getExe weatherRefresh;
-          }
+          (mkWeatherModule "f")
         ];
 
         end = [
@@ -865,11 +951,7 @@
           name = "weather";
           interval = 900;
           body = ''
-            w_out=$(${lib.getExe weather} both)
-            set_var weather_c "$(jq -r '.c.text // ""' <<<"$w_out")"
-            set_var weather_tooltip_c "$(jq -r '.c.tooltip // ""' <<<"$w_out")"
-            set_var weather_f "$(jq -r '.f.text // ""' <<<"$w_out")"
-            set_var weather_tooltip_f "$(jq -r '.f.tooltip // ""' <<<"$w_out")"
+            ${lib.getExe weatherPush}
           '';
         };
       };

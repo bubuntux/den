@@ -57,8 +57,6 @@ tooltip label {
 .brightness,
 .tray,
 #scratchpad,
-#weather-c,
-#weather-f,
 #alerts,
 #privacy,
 #gamemode,
@@ -85,8 +83,6 @@ tooltip label {
 .brightness:hover,
 .tray:hover,
 #scratchpad:hover,
-#weather-c:hover,
-#weather-f:hover,
 #cpu:hover,
 #memory:hover,
 #temp:hover,
@@ -147,9 +143,52 @@ tooltip label {
 }
 
 /* --- Weather --- */
-#weather-c,
-#weather-f {
+.weather-btn {
 	color: @teal;
+}
+
+.weather-popup {
+	padding: 6px 8px;
+}
+
+.weather-header {
+	margin-bottom: 8px;
+}
+
+.weather-hero {
+	margin-right: 12px;
+}
+
+.weather-meta {
+	margin-right: 16px;
+}
+
+.weather-refresh {
+	color: @subtext0;
+	padding: 2px 6px;
+	margin: 0;
+}
+
+.weather-refresh:hover {
+	color: @teal;
+}
+
+.weather-metrics {
+	padding: 4px 0 10px 0;
+	border-bottom: 1px solid @surface0;
+}
+
+.weather-hourly {
+	padding: 10px 0;
+	border-bottom: 1px solid @surface0;
+}
+
+.weather-hour {
+	padding: 2px 8px;
+}
+
+.weather-daily {
+	padding-top: 10px;
 }
 
 /* --- Systemd failed units --- */

@@ -156,106 +156,184 @@
         '';
       };
 
-      weather = pkgs.writeShellApplication {
-        name = "bar-weather";
-        runtimeInputs = with pkgs; [
-          curl
-          jq
-          coreutils
-          util-linux
-        ];
-        text = ''
-          unit="''${1:-f}"
-          cache="/tmp/bar-weather-cache.json"
-          max_age=840  # 14 minutes (just under the 15min interval)
-          fallback='{"text": "", "tooltip": ""}'
+      weather =
+        let
+          weatherColors = {
+            subtext = colors.base04;
+            teal = colors.base0C;
+            blue = colors.base0D;
+            yellow = colors.base0A;
+            peach = colors.base09;
+            red = colors.base08;
+          };
+        in
+        pkgs.writeShellApplication {
+          name = "bar-weather";
+          runtimeInputs = with pkgs; [
+            curl
+            jq
+            coreutils
+            util-linux
+          ];
+          text = ''
+            unit="''${1:-f}"
+            cache="/tmp/bar-weather-cache.json"
+            max_age=840  # 14 minutes (just under the 15min interval)
+            fallback='{"text": "", "tooltip": ""}'
 
-          # Fetch if cache is missing or stale, using flock to avoid duplicate fetches
-          needs_fetch=false
-          if [ ! -f "$cache" ]; then
-            needs_fetch=true
-          else
-            age=$(( $(date +%s) - $(stat -c %Y "$cache") ))
-            [ "$age" -gt "$max_age" ] && needs_fetch=true
-          fi
+            cache_valid() {
+              [ -f "$cache" ] \
+                && [ "$(( $(date +%s) - $(stat -c %Y "$cache") ))" -le "$max_age" ] \
+                && jq -e '.current and .hourly and .daily' "$cache" >/dev/null 2>&1
+            }
 
-          if [ "$needs_fetch" = true ]; then
-            (
-              flock -w 15 9 || true
-              # Re-check inside lock (another instance may have fetched)
-              if [ ! -f "$cache" ] || [ "$(( $(date +%s) - $(stat -c %Y "$cache") ))" -gt "$max_age" ]; then
-                location=$(curl -sf --max-time 5 "http://ip-api.com/json/?fields=lat,lon,city" || true)
-                if [ -n "$location" ]; then
-                  lat=$(echo "$location" | jq -r '.lat')
-                  lon=$(echo "$location" | jq -r '.lon')
-                  city=$(echo "$location" | jq -r '.city')
-                  weather=$(curl -sf --max-time 10 \
-                    "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m&temperature_unit=celsius&wind_speed_unit=kmh" || true)
-                  if [ -n "$weather" ]; then
-                    echo "$weather" | jq --arg city "$city" '. + {city: $city}' > "$cache.tmp"
-                    mv "$cache.tmp" "$cache"
+            if ! cache_valid; then
+              (
+                flock -w 15 9 || true
+                if ! cache_valid; then
+                  location=$(curl -sf --max-time 5 "http://ip-api.com/json/?fields=lat,lon,city" || true)
+                  if [ -n "$location" ]; then
+                    lat=$(jq -r '.lat' <<<"$location")
+                    lon=$(jq -r '.lon' <<<"$location")
+                    city=$(jq -r '.city' <<<"$location")
+                    weather=$(curl -sf --max-time 10 \
+                      "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&timezone=auto&forecast_days=3&temperature_unit=celsius&wind_speed_unit=kmh&current=temperature_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,relative_humidity_2m&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunrise,sunset" || true)
+                    if [ -n "$weather" ]; then
+                      jq --arg city "$city" '. + {city: $city}' <<<"$weather" > "$cache.tmp"
+                      mv "$cache.tmp" "$cache"
+                    fi
                   fi
                 fi
-              fi
-            ) 9>/tmp/bar-weather.lock
-          fi
+              ) 9>/tmp/bar-weather.lock
+            fi
 
-          # Read cache
-          if [ ! -f "$cache" ]; then
-            echo "$fallback"
-            exit 0
-          fi
+            if [ ! -f "$cache" ] || ! jq -e '.current and .hourly and .daily' "$cache" >/dev/null 2>&1; then
+              echo "$fallback"
+              exit 0
+            fi
 
-          data=$(cat "$cache")
-          code=$(echo "$data" | jq -r '.current.weather_code')
-          humidity=$(echo "$data" | jq -r '.current.relative_humidity_2m')
-          city=$(echo "$data" | jq -r '.city')
+            jq -nc --slurpfile raw "$cache" \
+              --arg unit "$unit" \
+              --argjson c '${builtins.toJSON weatherColors}' '
+              $raw[0] as $d |
 
-          case $code in
-            0)       icon="󰖙"; desc="Clear" ;;
-            1)       icon="󰖙"; desc="Mainly clear" ;;
-            2)       icon="󰖕"; desc="Partly cloudy" ;;
-            3)       icon="󰖐"; desc="Overcast" ;;
-            45|48)   icon="󰖑"; desc="Fog" ;;
-            51|53|55) icon="󰖗"; desc="Drizzle" ;;
-            56|57)   icon="󰖗"; desc="Freezing drizzle" ;;
-            61|63|65) icon="󰖖"; desc="Rain" ;;
-            66|67)   icon="󰖖"; desc="Freezing rain" ;;
-            71|73|75) icon="󰖘"; desc="Snow" ;;
-            77)      icon="󰖘"; desc="Snow grains" ;;
-            80|81|82) icon="󰖖"; desc="Rain showers" ;;
-            85|86)   icon="󰖘"; desc="Snow showers" ;;
-            95)      icon="󰖓"; desc="Thunderstorm" ;;
-            96|99)   icon="󰖓"; desc="Thunderstorm with hail" ;;
-            *)       icon="󰖐"; desc="Unknown" ;;
-          esac
+              def icon($code; $day):
+                if   $code == 0 or $code == 1 then (if $day == 0 then "󰖔" else "󰖙" end)
+                elif $code == 2               then (if $day == 0 then "󰼱" else "󰖕" end)
+                elif $code == 3               then "󰖐"
+                elif $code == 45 or $code == 48 then "󰖑"
+                elif $code == 51 or $code == 53 or $code == 55 or $code == 56 or $code == 57 then "󰖗"
+                elif $code == 61 or $code == 63 or $code == 65 or $code == 66 or $code == 67
+                  or $code == 80 or $code == 81 or $code == 82 then "󰖖"
+                elif $code == 71 or $code == 73 or $code == 75 or $code == 77
+                  or $code == 85 or $code == 86 then "󰖘"
+                elif $code == 95 or $code == 96 or $code == 99 then "󰖓"
+                else "󰖐" end;
 
-          temp_c=$(echo "$data" | jq -r '.current.temperature_2m | round')
-          wind_kmh=$(echo "$data" | jq -r '.current.wind_speed_10m | round')
-          text_c="$icon ''${temp_c}°C"
-          tip_c="$desc"$'\n'"$city"$'\n'"󰖙 ''${temp_c}°C  󰖝 ''${wind_kmh} km/h  󰖎 ''${humidity}%"
+              def desc($code):
+                if   $code == 0               then "Clear"
+                elif $code == 1               then "Mainly clear"
+                elif $code == 2               then "Partly cloudy"
+                elif $code == 3               then "Overcast"
+                elif $code == 45 or $code == 48 then "Fog"
+                elif $code == 51 or $code == 53 or $code == 55 then "Drizzle"
+                elif $code == 56 or $code == 57 then "Freezing drizzle"
+                elif $code == 61 or $code == 63 or $code == 65 then "Rain"
+                elif $code == 66 or $code == 67 then "Freezing rain"
+                elif $code == 71 or $code == 73 or $code == 75 then "Snow"
+                elif $code == 77              then "Snow grains"
+                elif $code == 80 or $code == 81 or $code == 82 then "Rain showers"
+                elif $code == 85 or $code == 86 then "Snow showers"
+                elif $code == 95              then "Thunderstorm"
+                elif $code == 96 or $code == 99 then "Thunderstorm with hail"
+                else "Unknown" end;
 
-          temp_f=$(echo "$data" | jq -r '.current.temperature_2m | . * 9 / 5 + 32 | round')
-          wind_mph=$(echo "$data" | jq -r '.current.wind_speed_10m * 0.621371 | round')
-          text_f="$icon ''${temp_f}°F"
-          tip_f="$desc"$'\n'"$city"$'\n'"󰖙 ''${temp_f}°F  󰖝 ''${wind_mph} mph  󰖎 ''${humidity}%"
+              def compass($deg):
+                ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][((($deg // 0) + 22.5) / 45 | floor) % 8];
 
-          case "$unit" in
-            c)
-              jq -nc --arg text "$text_c" --arg tooltip "$tip_c" '{text: $text, tooltip: $tooltip}'
-              ;;
-            both)
-              jq -nc \
-                --arg tc "$text_c" --arg pc "$tip_c" \
-                --arg tf "$text_f" --arg pf "$tip_f" \
-                '{c: {text: $tc, tooltip: $pc}, f: {text: $tf, tooltip: $pf}}'
-              ;;
-            *)
-              jq -nc --arg text "$text_f" --arg tooltip "$tip_f" '{text: $text, tooltip: $tooltip}'
-              ;;
-          esac
-        '';
-      };
+              def padl($w): tostring | if length < $w then (" " * ($w - length)) + . else . end;
+              def padr($w): tostring | if length < $w then . + (" " * ($w - length)) else . end;
+
+              def hour12($iso):
+                ($iso[11:13] | tonumber) as $h
+                | if   $h == 0  then "12 AM"
+                  elif $h < 12  then "\($h) AM"
+                  elif $h == 12 then "12 PM"
+                  else "\($h - 12) PM" end;
+
+              def rain_color($p): if ($p // 0) >= 30 then $c.blue else $c.subtext end;
+              def uv_color($u):
+                if   ($u // 0) >= 8 then $c.red
+                elif ($u // 0) >= 6 then $c.peach
+                elif ($u // 0) >= 3 then $c.yellow
+                else $c.subtext end;
+
+              def conv_t($v; $u): if $u == "c" then ($v | round) else ($v * 9 / 5 + 32 | round) end;
+              def conv_w($v; $u): if $u == "c" then ($v | round) else ($v * 0.621371 | round) end;
+
+              def render($u):
+                (if $u == "c" then "°C" else "°F" end) as $tu
+                | (if $u == "c" then "km/h" else "mph" end) as $wu
+                | ($d.city // "") as $city
+                | ($d.current.weather_code // 0) as $cur_code
+                | ($d.current.is_day // 1) as $cur_day
+                | icon($cur_code; $cur_day) as $cur_icon
+                | desc($cur_code) as $cur_desc
+                | conv_t($d.current.temperature_2m // 0; $u) as $cur_t
+                | conv_t($d.current.apparent_temperature // $d.current.temperature_2m // 0; $u) as $feels
+                | conv_w($d.current.wind_speed_10m // 0; $u) as $wind
+                | compass($d.current.wind_direction_10m) as $wdir
+                | ($d.current.relative_humidity_2m // 0 | round) as $hum
+                | conv_t($d.daily.temperature_2m_max[0] // 0; $u) as $hi
+                | conv_t($d.daily.temperature_2m_min[0] // 0; $u) as $lo
+                | ($d.daily.uv_index_max[0] // 0 | round) as $uv
+                | (($d.daily.sunrise[0] // "")[11:16]) as $sunrise
+                | (($d.daily.sunset[0] // "")[11:16]) as $sunset
+                | ($d.hourly.time | to_entries | map(select(.value > ($d.current.time // ""))) | .[0].key // 0) as $hstart
+                | ([0, 3, 6, 9, 12, 15] | map($hstart + .) | map(
+                    . as $i
+                    | if ($d.hourly.time[$i] // null) == null then "" else
+                        ($d.hourly.precipitation_probability[$i] // 0 | round) as $pop
+                        | "<span size=\"small\" color=\"\($c.subtext)\">\(hour12($d.hourly.time[$i]))</span>\n"
+                          + "<span size=\"large\">\(icon($d.hourly.weather_code[$i] // 0; $d.hourly.is_day[$i] // 1))</span>\n"
+                          + "<b>\(conv_t($d.hourly.temperature_2m[$i] // 0; $u))°</b>\n"
+                          + "<span size=\"small\" color=\"\(rain_color($pop))\">\($pop)%</span>"
+                      end
+                  )) as $hrs
+                | ([range(0; ($d.daily.time | length))] | map(
+                    . as $i
+                    | (if $i == 0 then "Today" else ($d.daily.time[$i] | strptime("%Y-%m-%d") | strftime("%a")) end) as $day_name
+                    | ($d.daily.precipitation_probability_max[$i] // 0 | round) as $dpop
+                    | conv_t($d.daily.temperature_2m_min[$i] // 0; $u) as $dlo
+                    | conv_t($d.daily.temperature_2m_max[$i] // 0; $u) as $dhi
+                    | "\($day_name | padr(6))  \(icon($d.daily.weather_code[$i] // 0; 1))  "
+                      + "<span color=\"\(rain_color($dpop))\">\($dpop | padl(3))%</span>    "
+                      + "\($dlo | padl(3))° <span color=\"\($c.subtext)\">───</span> \($dhi | padl(3))°"
+                  ) | join("\n")) as $daily_rows
+                | {
+                    text: "\($cur_icon) \($cur_t)\($tu)",
+                    tooltip: "\($cur_desc) · \($city)\nFeels \($feels)\($tu) · ↑\($hi)° ↓\($lo)°\n󰖝 \($wind) \($wu) \($wdir) · 󰖎 \($hum)% · UV \($uv)",
+                    popup: {
+                      hero: "<span size=\"x-large\" weight=\"bold\" color=\"\($c.teal)\">\($cur_icon) \($cur_t)\($tu)</span>",
+                      meta: "<b>\($cur_desc)</b>\n<span color=\"\($c.subtext)\">\($city | @html) · Feels \($feels)\($tu)</span>",
+                      metrics: "<span color=\"\($c.peach)\">↑ \($hi)°</span>  <span color=\"\($c.blue)\">↓ \($lo)°</span>   󰖝 \($wind) \($wu) \($wdir)   󰖎 \($hum)%\n<span color=\"\($c.subtext)\">󰖜 \($sunrise)  󰖛 \($sunset)</span>   <span color=\"\(uv_color($uv))\">󰖙 UV \($uv)</span>",
+                      h0: $hrs[0],
+                      h1: $hrs[1],
+                      h2: $hrs[2],
+                      h3: $hrs[3],
+                      h4: $hrs[4],
+                      h5: $hrs[5],
+                      daily: $daily_rows
+                    }
+                  };
+
+              if   $unit == "c"    then (render("c") | {text, tooltip})
+              elif $unit == "both" then {c: render("c"), f: render("f")}
+              else                      (render("f") | {text, tooltip})
+              end
+            '
+          '';
+        };
 
       backlight = pkgs.writeShellApplication {
         name = "bar-backlight";
