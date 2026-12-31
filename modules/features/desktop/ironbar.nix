@@ -388,6 +388,7 @@
           weather_tooltip_c = "";
           weather_f = "";
           weather_tooltip_f = "";
+          clock_tooltip = "";
           alerts = "";
           alerts_tooltip = "";
           alert_more = "";
@@ -397,6 +398,7 @@
           gamemode = "";
           gamemode_tooltip = "";
           cpu = "";
+          cpu_tooltip = "";
           memory = "";
           memory_tooltip = "";
           temp = "";
@@ -405,6 +407,7 @@
           gpu_tooltip = "";
           on_battery = "";
           show_battery = "";
+          battery_tooltip = "";
           power_profile = "";
           power_profile_tooltip = "";
           pp_has_perf = "";
@@ -577,6 +580,7 @@
             type = "clock";
             format = "󰥔 %I:%M %p";
             format_popup = "%A, %B %d, %Y (%r)";
+            tooltip = "#clock_tooltip";
             show_week_numbers = true;
             on_click_right = lib.getExe worldClock;
           }
@@ -588,6 +592,7 @@
             type = "label";
             name = "cpu";
             label = "#cpu";
+            tooltip = "#cpu_tooltip";
             show_if = "#cpu";
           }
           {
@@ -652,6 +657,8 @@
             show_icon = false;
             show_label = true;
             show_if = "#show_battery";
+            disable_popup = true;
+            tooltip = "#battery_tooltip";
             format = "󰁹 {percentage}%";
             use_default_profiles = false;
             profiles = {
@@ -879,6 +886,46 @@
               fi
             }
 
+            update_battery_tooltip() {
+              local ps status now full rate secs mins hrs rem_m tip=""
+              for ps in /sys/class/power_supply/BAT*; do
+                [ -d "$ps" ] || continue
+                status=$(cat "$ps/status" 2>/dev/null || true)
+                if [ -r "$ps/energy_now" ] && [ -r "$ps/energy_full" ] && [ -r "$ps/power_now" ]; then
+                  now=$(cat "$ps/energy_now" 2>/dev/null || echo 0)
+                  full=$(cat "$ps/energy_full" 2>/dev/null || echo 0)
+                  rate=$(cat "$ps/power_now" 2>/dev/null || echo 0)
+                elif [ -r "$ps/charge_now" ] && [ -r "$ps/charge_full" ] && [ -r "$ps/current_now" ]; then
+                  now=$(cat "$ps/charge_now" 2>/dev/null || echo 0)
+                  full=$(cat "$ps/charge_full" 2>/dev/null || echo 0)
+                  rate=$(cat "$ps/current_now" 2>/dev/null || echo 0)
+                else
+                  rate=0
+                fi
+                if [ "$rate" -gt 0 ]; then
+                  if [ "$status" = "Discharging" ]; then
+                    secs=$((now * 3600 / rate))
+                    mins=$((secs / 60))
+                    hrs=$((mins / 60))
+                    rem_m=$((mins % 60))
+                    tip="''${hrs}h ''${rem_m}m remaining"
+                  elif [ "$status" = "Charging" ] && [ "$full" -gt "$now" ]; then
+                    secs=$(((full - now) * 3600 / rate))
+                    mins=$((secs / 60))
+                    hrs=$((mins / 60))
+                    rem_m=$((mins % 60))
+                    tip="''${hrs}h ''${rem_m}m until full"
+                  else
+                    tip="$status"
+                  fi
+                else
+                  tip="$status"
+                fi
+                break
+              done
+              set_var battery_tooltip "$tip"
+            }
+
             update_power_state() {
               local on_bat="" show_bat="" ps status
               for ps in /sys/class/power_supply/BAT*; do
@@ -894,6 +941,7 @@
               done
               set_var on_battery "$on_bat"
               set_var show_battery "$show_bat"
+              update_battery_tooltip
             }
 
             update_scratchpad() {
@@ -1146,6 +1194,22 @@
             prev_cpu_total=$cpu_total
             prev_cpu_idle=$cpu_idle
             set_var cpu "󰘚 ''${cpu_pct}%"
+            read -r load1 load5 load15 _ </proc/loadavg
+            read -r up_raw _ </proc/uptime
+            up_s=''${up_raw%%.*}
+            up_d=$((up_s / 86400))
+            up_h=$(((up_s % 86400) / 3600))
+            up_m=$(((up_s % 3600) / 60))
+            if [ "$up_d" -gt 0 ]; then
+              up_str="''${up_d}d ''${up_h}h ''${up_m}m"
+            elif [ "$up_h" -gt 0 ]; then
+              up_str="''${up_h}h ''${up_m}m"
+            else
+              up_str="''${up_m}m"
+            fi
+            set_var cpu_tooltip "$(printf 'Load: %s %s %s\nUptime: %s' "$load1" "$load5" "$load15" "$up_str")"
+            set_var clock_tooltip "$(printf '%(%A, %B %d, %Y)T' -1)"
+            update_battery_tooltip
             if [ "$cpu_pct" -ge 90 ]; then
               set_class cpu critical
             elif [ "$cpu_pct" -ge 70 ]; then
