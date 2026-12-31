@@ -227,7 +227,7 @@
           format = "{icon}";
           format-discharging = "{icon} {capacity}%";
           format-time = "{H}h {M}m";
-          format-charging = "";
+          format-charging = "󰂄 {capacity}%";
           format-plugged = "";
           format-full = "";
           tooltip-format = "{capacity}% — {timeTo}";

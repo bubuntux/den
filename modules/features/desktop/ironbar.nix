@@ -20,7 +20,6 @@
       barFont = lib.removeSuffix " Mono" config.stylix.fonts.monospace.name;
 
       inherit (self.lib.barScripts pkgs h)
-        backlight
         backlightDown
         gpu
         temp
@@ -126,23 +125,6 @@
           };
           Install.WantedBy = [ "ironbar.service" ];
         };
-
-      backlightAction = pkgs.writeShellApplication {
-        name = "ironbar-backlight-action";
-        runtimeInputs = with pkgs; [
-          brightnessctl
-          jq
-        ];
-        text = ''
-          case "''${1:-}" in
-            down) ${lib.getExe backlightDown} ;;
-            *)    brightnessctl set "$1" >/dev/null ;;
-          esac
-          out=$(${lib.getExe backlight})
-          ${ironbar} var set backlight "$(jq -r .text <<<"$out")" >/dev/null 2>&1 || true
-          ${ironbar} var set backlight_tooltip "$(jq -r .tooltip <<<"$out")" >/dev/null 2>&1 || true
-        '';
-      };
 
       weatherRefresh = pkgs.writeShellApplication {
         name = "ironbar-weather-refresh";
@@ -263,8 +245,7 @@
           gpu = "";
           gpu_tooltip = "";
           on_battery = "";
-          backlight = "";
-          backlight_tooltip = "";
+          show_battery = "";
           power_profile = "";
           power_profile_tooltip = "";
         };
@@ -423,10 +404,17 @@
             type = "battery";
             show_icon = false;
             show_label = true;
-            show_if = "#on_battery";
+            show_if = "#show_battery";
             format = "󰁹 {percentage}%";
             use_default_profiles = false;
             profiles = {
+              charging = {
+                when = {
+                  percent = 100;
+                  charging = true;
+                };
+                format = "󰂄 {percentage}%";
+              };
               high = {
                 when = {
                   percent = 90;
@@ -458,16 +446,24 @@
             };
           }
           {
-            type = "label";
-            name = "backlight";
-            label = "#backlight";
-            tooltip = "#backlight_tooltip";
-            show_if = "#backlight";
-            on_click_left = "${lib.getExe backlightAction} 100%";
-            on_click_middle = "${lib.getExe backlightAction} 50%";
-            on_click_right = "${lib.getExe backlightAction} 10%";
-            on_scroll_up = "${lib.getExe backlightAction} 5%+";
-            on_scroll_down = "${lib.getExe backlightAction} down";
+            type = "brightness";
+            show_if = "#on_battery";
+            format = "󰃠 {percentage}%";
+            use_default_profiles = false;
+            profiles = {
+              medium = {
+                when = 66;
+                format = "󰃟 {percentage}%";
+              };
+              low = {
+                when = 33;
+                format = "󰃞 {percentage}%";
+              };
+            };
+            on_click_middle = "${pkgs.brightnessctl}/bin/brightnessctl set 50%";
+            on_click_right = "${pkgs.brightnessctl}/bin/brightnessctl set 100%";
+            on_scroll_up = "${pkgs.brightnessctl}/bin/brightnessctl set 5%+";
+            on_scroll_down = lib.getExe backlightDown;
           }
           {
             type = "label";
@@ -591,17 +587,21 @@
               fi
             }
 
-            update_backlight() {
-              local bl_out bl_text
-              bl_out=$(${lib.getExe backlight})
-              bl_text=$(jq -r .text <<<"$bl_out")
-              set_var backlight "$bl_text"
-              set_var backlight_tooltip "$(jq -r .tooltip <<<"$bl_out")"
-              if [ -n "$bl_text" ]; then
-                set_var on_battery "1"
-              else
-                set_var on_battery ""
-              fi
+            update_power_state() {
+              local on_bat="" show_bat="" ps status
+              for ps in /sys/class/power_supply/BAT*; do
+                [ -d "$ps" ] || continue
+                status=$(cat "$ps/status" 2>/dev/null || true)
+                if [ "$status" = "Discharging" ]; then
+                  on_bat="1"
+                  show_bat="1"
+                  break
+                elif [ "$status" = "Charging" ]; then
+                  show_bat="1"
+                fi
+              done
+              set_var on_battery "$on_bat"
+              set_var show_battery "$show_bat"
             }
 
             update_scratchpad() {
@@ -693,7 +693,7 @@
             }
 
             # Initial snapshot for event-driven widgets
-            update_backlight
+            update_power_state
             update_privacy
             update_gamemode
             update_alerts
@@ -785,15 +785,15 @@
               done
             ) &
 
-            # Event listener: AC power & backlight changes
+            # Event listener: AC power & charge-state transitions
             (
               while :; do
-                udevadm monitor --udev --subsystem-match=power_supply --subsystem-match=backlight \
+                udevadm monitor --udev --subsystem-match=power_supply \
                   2>/dev/null | while IFS= read -r line; do
                     case "$line" in
                       UDEV*)
                         while IFS= read -r -t 0.2 _; do :; done
-                        update_backlight
+                        update_power_state
                         ;;
                     esac
                   done
@@ -855,10 +855,6 @@
             set_var gpu "$(jq -r .text <<<"$snapshot")"
             set_var gpu_tooltip "$(strip_markup "$snapshot")"
             set_class gpu "$(jq -r '.class // ""' <<<"$snapshot")"
-
-            # Fallback for keyboard brightness keys when the backlight driver
-            # does not emit udev change events (no-op on AC)
-            update_backlight
           '';
         };
 

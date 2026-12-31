@@ -51,13 +51,13 @@ Five more things that shaped the ironbar file:
   matrix is per module — `workspaces` is sway/hyprland, `bindmode` is
   sway/hyprland — so `supportedBy` in the file mirrors that and drops a module
   the moment a host installs a session that cannot serve it.
-- **Native modules stay for interactive/compositor widgets** (`workspaces`,
-  `bindmode`, `focused`, `music`, `clock`, `volume`, `battery`, `tray`), while
-  polled metrics and missing native widgets (`scratchpad`, `privacy`,
-  `gamemode`, `cpu`, `memory`, `temp`, `gpu`, `backlight`,
-  `alerts`, `power-profile`, `weather`) are pushed once via `ironbar-vars` /
-  `ironbar-weather`. `battery` and `backlight` both hide on AC via
-  `#on_battery`.
+- **Native modules stay for interactive/compositor/hardware widgets**
+  (`workspaces`, `bindmode`, `focused`, `music`, `clock`, `volume`, `battery`,
+  `brightness`, `tray`), while missing native widgets (`scratchpad`, `privacy`,
+  `gamemode`, `alerts`, `power-profile`) and power-state visibility
+  (`#show_battery`, `#on_battery`) are purely event-driven in `ironbar-vars`.
+  Only continuous metrics (`cpu`, `memory`, `temp`, `gpu`) poll (`5s` on AC,
+  `15s` on battery), plus `weather` (`15m`).
 - **Styling uses `_ironbar-style.css` + Stylix's palette via `-t ${styleFile}`**
   (mirroring `_waybar-style.css`). **Never omit `-t`**: with no `-t` ironbar
   derives `style.css` from the config's *parent directory* — a store path, which

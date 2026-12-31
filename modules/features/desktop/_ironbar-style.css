@@ -54,6 +54,7 @@ tooltip label {
 .clock,
 .volume,
 .battery,
+.brightness,
 .tray,
 #scratchpad,
 #weather-c,
@@ -65,7 +66,6 @@ tooltip label {
 #memory,
 #temp,
 #gpu,
-#backlight,
 #power-profile {
 	padding: 0 8px;
 	margin: 0 2px;
@@ -82,6 +82,7 @@ tooltip label {
 .clock:hover,
 .volume:hover,
 .battery:hover,
+.brightness:hover,
 .tray:hover,
 #scratchpad:hover,
 #weather-c:hover,
@@ -90,7 +91,6 @@ tooltip label {
 #memory:hover,
 #temp:hover,
 #gpu:hover,
-#backlight:hover,
 #power-profile:hover {
 	background-color: @surface0;
 	border-radius: 4px;
@@ -221,8 +221,8 @@ tooltip label {
 	color: @red;
 }
 
-/* --- Backlight --- */
-#backlight {
+/* --- Brightness --- */
+.brightness {
 	color: @sky;
 }
 
