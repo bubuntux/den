@@ -460,6 +460,7 @@
                 format = "󰃞 {percentage}%";
               };
             };
+            on_click_left = "${pkgs.brightnessctl}/bin/brightnessctl set 10%";
             on_click_middle = "${pkgs.brightnessctl}/bin/brightnessctl set 50%";
             on_click_right = "${pkgs.brightnessctl}/bin/brightnessctl set 100%";
             on_scroll_up = "${pkgs.brightnessctl}/bin/brightnessctl set 5%+";

@@ -78,9 +78,9 @@
           format = "{}";
           return-type = "json";
           interval = 15;
-          on-click = "${pkgs.brightnessctl}/bin/brightnessctl set 100%";
+          on-click = "${pkgs.brightnessctl}/bin/brightnessctl set 10%";
           on-click-middle = "${pkgs.brightnessctl}/bin/brightnessctl set 50%";
-          on-click-right = "${pkgs.brightnessctl}/bin/brightnessctl set 10%";
+          on-click-right = "${pkgs.brightnessctl}/bin/brightnessctl set 100%";
           on-scroll-up = "${pkgs.brightnessctl}/bin/brightnessctl set 5%+";
           on-scroll-down = lib.getExe backlightDown;
         };
