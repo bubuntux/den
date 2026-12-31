@@ -1219,17 +1219,31 @@
             fi
 
             # Memory usage from /proc/meminfo
-            read -r mem_pct mem_used_gib mem_total_gib < <(awk '
+            read -r mem_pct mem_used_gib mem_avail_gib mem_cache_gib mem_total_gib swap_used_gib swap_total_gib < <(awk '
               /^MemTotal:/     { total = $2 }
               /^MemAvailable:/ { avail = $2 }
+              /^Buffers:/      { buffers = $2 }
+              /^Cached:/       { cached = $2 }
+              /^SReclaimable:/ { srecl = $2 }
+              /^SwapTotal:/    { stotal = $2 }
+              /^SwapFree:/     { sfree = $2 }
               END {
                 used = total - avail
                 pct = (total > 0) ? int(used * 100 / total + 0.5) : 0
-                printf "%d %.1f %.1f\n", pct, used / 1048576, total / 1048576
+                cache = buffers + cached + srecl
+                sused = stotal - sfree
+                printf "%d %.1f %.1f %.1f %.1f %.1f %.1f\n",
+                  pct, used / 1048576, avail / 1048576, cache / 1048576,
+                  total / 1048576, sused / 1048576, stotal / 1048576
               }
             ' /proc/meminfo)
             set_var memory "󰍛 ''${mem_pct}%"
-            set_var memory_tooltip "''${mem_used_gib}GiB / ''${mem_total_gib}GiB"
+            mem_tip=$(printf 'RAM: %s / %s GiB\nAvailable: %s GiB\nCached: %s GiB' \
+              "$mem_used_gib" "$mem_total_gib" "$mem_avail_gib" "$mem_cache_gib")
+            if [ "$swap_total_gib" != "0.0" ]; then
+              mem_tip=$(printf '%s\nSwap: %s / %s GiB' "$mem_tip" "$swap_used_gib" "$swap_total_gib")
+            fi
+            set_var memory_tooltip "$mem_tip"
             if [ "$mem_pct" -ge 90 ]; then
               set_class memory critical
             elif [ "$mem_pct" -ge 70 ]; then
