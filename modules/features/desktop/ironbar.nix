@@ -748,21 +748,24 @@
                   {
                     type = "button";
                     name = "pp-power-saver";
-                    class = "menu-item";
+                    class = "pp-item";
+                    justify = "left";
                     label = "#pp_label_power_saver";
                     on_click = "!${lib.getExe powerProfileSet} power-saver";
                   }
                   {
                     type = "button";
                     name = "pp-balanced";
-                    class = "menu-item";
+                    class = "pp-item";
+                    justify = "left";
                     label = "#pp_label_balanced";
                     on_click = "!${lib.getExe powerProfileSet} balanced";
                   }
                   {
                     type = "button";
                     name = "pp-performance";
-                    class = "menu-item";
+                    class = "pp-item";
+                    justify = "left";
                     show_if = "#pp_has_perf";
                     label = "#pp_label_performance";
                     on_click = "!${lib.getExe powerProfileSet} performance";
@@ -1045,6 +1048,23 @@
               done
             }
 
+            pp_row() {
+              local key="$1" icon="$2" title="$3" sub="$4" accent="$5" active="$6"
+              local pad=$((16 - ''${#title}))
+              local spaces=""
+              while [ "$pad" -gt 0 ]; do
+                spaces="$spaces "
+                pad=$((pad - 1))
+              done
+              if [ "$active" = "$key" ]; then
+                printf '<span color="%s"><b>%s  %s%s●</b></span>\n<span size="small" color="${h.base04}">    %s</span>' \
+                  "$accent" "$icon" "$title" "$spaces" "$sub"
+              else
+                printf '%s  %s%s \n<span size="small" color="${h.base04}">    %s</span>' \
+                  "$icon" "$title" "$spaces" "$sub"
+              fi
+            }
+
             update_power_profile() {
               local profile has_perf=""
               profile=$(powerprofilesctl get 2>/dev/null || true)
@@ -1058,9 +1078,9 @@
                 power-saver) set_var power_profile "󰾆"; set_var power_profile_tooltip "Power profile: power-saver" ;;
                 *)           set_var power_profile "";  set_var power_profile_tooltip "" ;;
               esac
-              set_var pp_label_performance "$([ "$profile" = "performance" ] && echo "󰓅  Performance  ✓" || echo "󰓅  Performance")"
-              set_var pp_label_balanced "$([ "$profile" = "balanced" ] && echo "󰾅  Balanced  ✓" || echo "󰾅  Balanced")"
-              set_var pp_label_power_saver "$([ "$profile" = "power-saver" ] && echo "󰾆  Power Saver  ✓" || echo "󰾆  Power Saver")"
+              set_var pp_label_power_saver "$(pp_row power-saver "󰾆" "Power Saver" "Extend battery life" "${h.base0B}" "$profile")"
+              set_var pp_label_balanced "$(pp_row balanced "󰾅" "Balanced" "Default speed &amp; power" "${h.base0C}" "$profile")"
+              set_var pp_label_performance "$(pp_row performance "󰓅" "Performance" "Max CPU performance" "${h.base09}" "$profile")"
               for p in performance balanced power-saver; do
                 if [ "$profile" = "$p" ]; then
                   ${ironbar} style add-class "pp-$p" active >/dev/null 2>&1 || true

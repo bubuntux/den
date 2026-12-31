@@ -288,6 +288,20 @@ tooltip label {
 	background-color: @surface0;
 }
 
+.pp-item {
+	padding: 8px 12px;
+	margin: 3px 0;
+	border-radius: 6px;
+}
+
+.pp-item:hover {
+	background-color: @surface0;
+}
+
+.pp-item.active {
+	background-color: @surface0;
+}
+
 .menu-more {
 	color: @subtext0;
 	padding: 4px 10px 2px 10px;
