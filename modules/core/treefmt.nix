@@ -11,7 +11,7 @@
     settings.excludes = [
       "secrets/*"
       "modules/features/desktop/_waybar-style.css"
-      "modules/features/desktop/_ironbar-style.css"
+      "modules/features/desktop/ironbar/_style.css"
     ];
 
     programs.biome.enable = true;

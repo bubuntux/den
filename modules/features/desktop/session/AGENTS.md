@@ -231,7 +231,7 @@ one tends to fail at login rather than at evaluation.
      per session**). Skipping it is legal but leaves the session with no
      workspaces and no window title.
    - **ironbar** needs nothing, because it detects the compositor itself — but
-     check it against `supportedBy` in `features/desktop/ironbar.nix`: a session
+     check it against `supportedBy` in `features/desktop/ironbar/_settings.nix`: a session
      ironbar cannot drive silently drops `workspaces` from *every* host that
      installs it. Extend that attrset rather than the module list.
 

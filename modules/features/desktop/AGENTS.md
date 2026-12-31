@@ -34,7 +34,7 @@ A host can set `den.desktop.barsInstalled = [ "waybar" "ironbar" ]` when compari
 | the way out of that | scope modules per output, or cache | **ironvars** |
 | toolkit | GTK3 | GTK4 |
 
-**Ironbar does *not* fix per-monitor duplication by existing** — both renderers run a polled script once per output (as do yambar, eww, quickshell). What ironbar has instead is [**ironvars**](https://github.com/JakeStanger/ironbar/wiki/ironvars): global values set over IPC (`ironbar var set KEY VALUE`) and referenced as `#name`, plus `ironbar style add-class`/`remove-class` to toggle warning/critical classes across all monitors at once. `features/desktop/ironbar.nix` has **no polling module at all**: CPU, memory, temp, GPU, weather, backlight, scratchpad, privacy, gamemode, failed-unit, and power-profile readings come from the two producer services, and `set_var`/`set_class` swallow failure because a producer can beat the daemon to the socket at login despite `After=ironbar.service`.
+**Ironbar does *not* fix per-monitor duplication by existing** — both renderers run a polled script once per output (as do yambar, eww, quickshell). What ironbar has instead is [**ironvars**](https://github.com/JakeStanger/ironbar/wiki/ironvars): global values set over IPC (`ironbar var set KEY VALUE`) and referenced as `#name`, plus `ironbar style add-class`/`remove-class` to toggle warning/critical classes across all monitors at once. `features/desktop/ironbar/` has **no polling module at all**: CPU, memory, temp, GPU, weather, backlight, scratchpad, privacy, gamemode, failed-unit, and power-profile readings come from the two producer services, and `set_var`/`set_class` swallow failure because a producer can beat the daemon to the socket at login despite `After=ironbar.service`.
 
 Five more things that shaped the ironbar file:
 
@@ -58,7 +58,7 @@ Five more things that shaped the ironbar file:
   (`#show_battery`, `#on_battery`) are purely event-driven in `ironbar-vars`.
   Only continuous metrics (`cpu`, `memory`, `temp`, `gpu`) poll (`5s` on AC,
   `15s` on battery), plus `weather` (`15m`).
-- **Styling uses `_ironbar-style.css` + Stylix's palette via `-t ${styleFile}`**
+- **Styling uses `ironbar/_style.css` + Stylix's palette via `-t ${styleFile}`**
   (mirroring `_waybar-style.css`). **Never omit `-t`**: with no `-t` ironbar
   derives `style.css` from the config's *parent directory* — a store path, which
   has none — logs an error, and fails `--validate-config`.

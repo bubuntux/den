@@ -1,5 +1,5 @@
 /* Colors (@base, @mantle, @surface0, @text, etc.), font-family, and #bar
-   background-color are prepended from Stylix by ironbar.nix. */
+   background-color are prepended from Stylix by default.nix. */
 
 .background {
 	background-color: transparent;
