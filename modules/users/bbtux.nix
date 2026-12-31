@@ -75,10 +75,14 @@
       in
       {
         key = "den:nixos.user-bbtux";
+        sops.secrets.bbtux_password_hash = {
+          sopsFile = "${self}/secrets/bbtux.yaml";
+          neededForUsers = true;
+        };
         users.users.bbtux = {
           isNormalUser = true;
           description = "Julio Guti";
-          initialPassword = "bbtux";
+          hashedPasswordFile = config.sops.secrets.bbtux_password_hash.path;
           openssh.authorizedKeys.keys = [
             "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEfnT06gNHha8xJzYX7aFrszzdKraUp2Dv7iJvCNuBOE bbtux@zuko"
           ];

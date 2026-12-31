@@ -24,6 +24,7 @@ creation_rules:
           - *bbtux
           - *zuko
           - *katara
+          - *appa
   - path_regex: secrets/shari\.yaml$
     key_groups:
       - age:
