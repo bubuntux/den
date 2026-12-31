@@ -37,8 +37,13 @@
         | gsub("&apos;"; "\u0027")' <<<"$1"
     }
 
+    declare -A _prev_cls=()
     set_class() {
       local module="$1" cls="$2"
+      if [ "''${_prev_cls[$module]+set}" = "set" ] && [ "''${_prev_cls[$module]}" = "$cls" ]; then
+        return 0
+      fi
+      _prev_cls[$module]="$cls"
       if [ "$cls" = "warning" ]; then
         ${ironbar} style add-class "$module" warning >/dev/null 2>&1 || true
         ${ironbar} style remove-class "$module" critical >/dev/null 2>&1 || true

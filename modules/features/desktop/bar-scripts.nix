@@ -422,7 +422,8 @@
           for driver in coretemp k10temp zenpower cpu_thermal acpitz; do
             for hwmon in /sys/class/hwmon/hwmon*; do
               [ -r "$hwmon/name" ] || continue
-              if [ "$(cat "$hwmon/name")" = "$driver" ]; then
+              read -r hw_name <"$hwmon/name" 2>/dev/null || continue
+              if [ "$hw_name" = "$driver" ]; then
                 cpu_hwmon="$hwmon"
                 break 2
               fi
@@ -434,8 +435,8 @@
           cpu_input=""
           for preferred in Tdie Package Tctl CPU; do
             for label_file in "$cpu_hwmon"/temp*_label; do
-              [ -f "$label_file" ] || continue
-              label=$(cat "$label_file")
+              [ -r "$label_file" ] || continue
+              read -r label <"$label_file" 2>/dev/null || continue
               # Prefix match, so "Package id 0" matches "Package"
               if [ "''${label#"$preferred"}" != "$label" ]; then
                 cpu_input="''${label_file%_label}_input"
@@ -448,55 +449,60 @@
             cpu_input="$cpu_hwmon/temp1_input"
           fi
 
-          if [ -z "$cpu_input" ] || [ ! -r "$cpu_input" ]; then
+          if [ -z "$cpu_input" ] || [ ! -r "$cpu_input" ] || ! read -r raw_cpu <"$cpu_input" 2>/dev/null; then
             echo '{"text": "󰔏 N/A", "tooltip": "No CPU temperature sensor found"}'
             exit 0
           fi
 
-          cpu_c=$(( $(cat "$cpu_input") / 1000 ))
+          cpu_c=$((raw_cpu / 1000))
           tooltip="CPU: ''${cpu_c}°C"
 
           # Remaining sensors on the CPU chip: per-core on Intel, Tccd* on AMD
           for label_file in "$cpu_hwmon"/temp*_label; do
-            [ -f "$label_file" ] || continue
+            [ -r "$label_file" ] || continue
             input_file="''${label_file%_label}_input"
             [ "$input_file" = "$cpu_input" ] && continue
             [ -r "$input_file" ] || continue
-            tooltip="$tooltip"$'\n'"  $(cat "$label_file"): $(( $(cat "$input_file") / 1000 ))°C"
+            read -r lbl <"$label_file" 2>/dev/null || continue
+            read -r val <"$input_file" 2>/dev/null || continue
+            tooltip="$tooltip"$'\n'"  $lbl: $((val / 1000))°C"
           done
 
           # Every other hwmon device that reports a temperature
           for hwmon in /sys/class/hwmon/hwmon*; do
             [ "$hwmon" = "$cpu_hwmon" ] && continue
             [ -r "$hwmon/name" ] || continue
-            device=$(sensor_name "$(cat "$hwmon/name")")
+            read -r hw_name <"$hwmon/name" 2>/dev/null || continue
+            device=$(sensor_name "$hw_name")
             for input_file in "$hwmon"/temp*_input; do
               [ -r "$input_file" ] || continue
+              read -r val <"$input_file" 2>/dev/null || continue
               label_file="''${input_file%_input}_label"
-              if [ -f "$label_file" ]; then
-                name="$device $(cat "$label_file")"
+              if [ -r "$label_file" ] && read -r lbl <"$label_file" 2>/dev/null; then
+                name="$device $lbl"
               else
                 name="$device"
               fi
-              tooltip="$tooltip"$'\n'"$name: $(( $(cat "$input_file") / 1000 ))°C"
+              tooltip="$tooltip"$'\n'"$name: $((val / 1000))°C"
             done
           done
 
           # Thermal zones cover sensors with no hwmon entry (WiFi, skin, charger)
           for zone_dir in /sys/class/thermal/thermal_zone*; do
-            [ -r "$zone_dir/type" ] || continue
-            type=$(cat "$zone_dir/type")
+            [ -r "$zone_dir/type" ] && [ -r "$zone_dir/temp" ] || continue
+            read -r type <"$zone_dir/type" 2>/dev/null || continue
             # Skip zones already reported through hwmon and generic sensors
             case "$type" in
               acpitz|x86_pkg_temp|TCPU|TCPU_PCI|INT3400*|SEN*) continue ;;
             esac
+            read -r val <"$zone_dir/temp" 2>/dev/null || continue
             case "$type" in
               TSKN) name="Skin" ;;
               TMEM) name="Memory" ;;
               CHRG) name="Charger" ;;
               *)    name=$(sensor_name "$type") ;;
             esac
-            tooltip="$tooltip"$'\n'"$name: $(( $(cat "$zone_dir/temp") / 1000 ))°C"
+            tooltip="$tooltip"$'\n'"$name: $((val / 1000))°C"
           done
 
           # Determine warning class

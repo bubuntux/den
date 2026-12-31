@@ -128,7 +128,14 @@
                     sleep 0.2
                   done
 
-                  set_var() { ${ironbar} var set "$1" "$2" >/dev/null 2>&1 || true; }
+                  declare -A _prev_var=()
+                  set_var() {
+                    if [ "''${_prev_var[$1]+set}" = "set" ] && [ "''${_prev_var[$1]}" = "$2" ]; then
+                      return 0
+                    fi
+                    _prev_var[$1]="$2"
+                    ${ironbar} var set "$1" "$2" >/dev/null 2>&1 || true
+                  }
                   ${init}
                   while :; do
                     ${body}
