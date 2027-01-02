@@ -54,8 +54,79 @@ in
           '';
         };
 
+        osdControl = pkgs.writeShellApplication {
+          name = "sway-osd";
+          runtimeInputs = with pkgs; [
+            brightnessctl
+            coreutils
+            gawk
+            libnotify
+            wireplumber
+          ];
+          text = ''
+            notify_brightness() {
+              local pct
+              pct=$(brightnessctl -m | cut -d',' -f4 | tr -d '%')
+              notify-send -t 1500 \
+                -h string:x-canonical-private-synchronous:brightness \
+                -h "int:value:$pct" \
+                "Brightness" "''${pct}%"
+            }
+
+            notify_volume() {
+              local target=$1 tag=$2 label=$3
+              local info pct bar_pct
+              info=$(wpctl get-volume "$target")
+              pct=$(awk '{ printf "%.0f", $2 * 100 }' <<< "$info")
+              if [[ "$info" == *"[MUTED]"* ]]; then
+                notify-send -t 1500 \
+                  -h "string:x-canonical-private-synchronous:$tag" \
+                  -h "int:value:0" \
+                  "$label" "Muted"
+              else
+                bar_pct=$(( pct > 100 ? 100 : pct ))
+                notify-send -t 1500 \
+                  -h "string:x-canonical-private-synchronous:$tag" \
+                  -h "int:value:$bar_pct" \
+                  "$label" "''${pct}%"
+              fi
+            }
+
+            case "''${1:-}" in
+              brightness-up)
+                brightnessctl set +5%
+                notify_brightness
+                ;;
+              brightness-down)
+                brightnessctl set 5%-
+                notify_brightness
+                ;;
+              volume-up)
+                wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 5%+
+                notify_volume @DEFAULT_AUDIO_SINK@ volume "Volume"
+                ;;
+              volume-down)
+                wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
+                notify_volume @DEFAULT_AUDIO_SINK@ volume "Volume"
+                ;;
+              volume-mute)
+                wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+                notify_volume @DEFAULT_AUDIO_SINK@ volume "Volume"
+                ;;
+              mic-mute)
+                wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
+                notify_volume @DEFAULT_AUDIO_SOURCE@ mic "Microphone"
+                ;;
+              *)
+                echo "usage: sway-osd {brightness-up|brightness-down|volume-up|volume-down|volume-mute|mic-mute}" >&2
+                exit 1
+                ;;
+            esac
+          '';
+        };
+
         # Import configuration fragments (curried functions, underscore prefix to avoid import-tree)
-        keybindings = import ./_keybindings.nix pkgs mod terminal menu windowSwitcher;
+        keybindings = import ./_keybindings.nix pkgs mod terminal menu windowSwitcher osdControl;
         rules = import ./_rules.nix;
         modes = import ./_modes.nix pkgs mod;
         startupCommands = import ./_startup.nix pkgs;

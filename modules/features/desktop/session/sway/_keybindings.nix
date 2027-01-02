@@ -2,7 +2,7 @@
 # This file returns a function that takes pkgs, mod, the terminal command and
 # the launcher command, then returns keybindings
 # It's imported by default.nix, not as a flake-parts module
-pkgs: mod: terminal: menu: windowSwitcher: {
+pkgs: mod: terminal: menu: windowSwitcher: osdControl: {
   # Terminal
   "${mod}+Return" = "exec ${terminal}";
 
@@ -82,6 +82,7 @@ pkgs: mod: terminal: menu: windowSwitcher: {
   "${mod}+r" = "mode resize";
   "${mod}+Shift+e" = ''mode "(l)ock, (e)xit, (s)uspend, (r)eboot, (Shift+s)hutdown"'';
   "${mod}+Shift+s" = ''mode "screenshot: (a)ctive, (s)creen, (o)utput, (r)egion, (w)indow"'';
+  "Print" = ''mode "screenshot: (a)ctive, (s)creen, (o)utput, (r)egion, (w)indow"'';
   "${mod}+Pause" = "mode passthrough";
 
   # Window switcher and sticky
@@ -102,16 +103,12 @@ pkgs: mod: terminal: menu: windowSwitcher: {
   "XF86AudioRewind" = "exec ${pkgs.playerctl}/bin/playerctl position -10";
 
   # Volume keys
-  "--locked XF86AudioRaiseVolume" =
-    "exec ${pkgs.wireplumber}/bin/wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 5%+";
-  "--locked XF86AudioLowerVolume" =
-    "exec ${pkgs.wireplumber}/bin/wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-";
-  "--locked XF86AudioMute" =
-    "exec ${pkgs.wireplumber}/bin/wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
-  "--locked XF86AudioMicMute" =
-    "exec ${pkgs.wireplumber}/bin/wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
+  "--locked XF86AudioRaiseVolume" = "exec ${osdControl}/bin/sway-osd volume-up";
+  "--locked XF86AudioLowerVolume" = "exec ${osdControl}/bin/sway-osd volume-down";
+  "--locked XF86AudioMute" = "exec ${osdControl}/bin/sway-osd volume-mute";
+  "--locked XF86AudioMicMute" = "exec ${osdControl}/bin/sway-osd mic-mute";
 
   # Brightness keys
-  "XF86MonBrightnessDown" = "exec ${pkgs.brightnessctl}/bin/brightnessctl set 5%-";
-  "XF86MonBrightnessUp" = "exec ${pkgs.brightnessctl}/bin/brightnessctl set +5%";
+  "--locked XF86MonBrightnessDown" = "exec ${osdControl}/bin/sway-osd brightness-down";
+  "--locked XF86MonBrightnessUp" = "exec ${osdControl}/bin/sway-osd brightness-up";
 }
