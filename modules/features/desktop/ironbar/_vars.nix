@@ -350,13 +350,15 @@
       done
     ) &
 
-    # Event listener: AC power & charge-state transitions
+    # Event listener: UPower DisplayDevice (handles AC plug/unplug and
+    # firmware-only charge-state transitions that do not emit udev events)
     (
       while :; do
-        udevadm monitor --udev --subsystem-match=power_supply \
+        dbus-monitor --system --profile \
+          "type='signal',interface='org.freedesktop.DBus.Properties',path='/org/freedesktop/UPower/devices/DisplayDevice'" \
           2>/dev/null | while IFS= read -r line; do
             case "$line" in
-              UDEV*)
+              *PropertiesChanged*)
                 while IFS= read -r -t 0.2 _; do :; done
                 update_power_state
                 ;;
@@ -412,7 +414,6 @@
       date_line=$(printf '%*s%s' "$date_pad" "" "$date_line")
     fi
     set_var clock_tooltip "$(printf '%s\n%s' "$date_line" "$tz_line")"
-    update_battery_tooltip
     if [ "$cpu_pct" -ge 90 ]; then
       set_class cpu critical
     elif [ "$cpu_pct" -ge 70 ]; then
