@@ -5,9 +5,9 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 
-import requests
 import streamlink.plugins
 from streamlink.logger import getLogger
+from streamlink.session.http import SSLContextAdapter
 
 log = getLogger(__name__)
 
@@ -41,79 +41,78 @@ def _replace_token(url: str, new_token: str) -> str:
     return f"{match.group(1)}{new_token}{match.group(3)}"
 
 
+class AtresPlayerCDNAdapter(SSLContextAdapter):
+    """Refreshes signed Atresmedia CDN tokens when Fastly returns HTTP 492."""
+
+    def __init__(
+        self,
+        session,
+        video_api_url: str,
+        cdn_host: str,
+        initial_token: str,
+        **kwargs,
+    ):
+        super().__init__(**kwargs)
+        self._session = session
+        self._video_api_url = video_api_url
+        self._cdn_host = cdn_host
+        self._token = initial_token
+        self._lock = threading.Lock()
+        self._last_refresh = 0.0
+
+    def _refresh_token(self, failed_token: str) -> str | None:
+        with self._lock:
+            if self._token != failed_token:
+                return self._token
+            now = time.monotonic()
+            if now - self._last_refresh < _REFRESH_COOLDOWN_SECS:
+                return None
+            self._last_refresh = now
+            res = self._session.http.get(
+                self._video_api_url,
+                acceptable_status=(200, 403),
+            )
+            for src in res.json().get("sourcesLive", []):
+                extracted = _extract_token(src.get("src", ""))
+                if extracted and extracted[0] == self._cdn_host:
+                    self._token = extracted[1]
+                    log.info("Refreshed CDN token for %s", self._cdn_host)
+                    return self._token
+            return None
+
+    def send(self, request, *args, **kwargs):
+        if request.url:
+            request.url = _replace_token(request.url, self._token)
+        response = super().send(request, *args, **kwargs)
+        if response.status_code == 492 and request.url:
+            log.warning(
+                "HTTP 492 on %s (x-token-msg=%r, x-served-by=%r); refreshing token",
+                self._cdn_host,
+                response.headers.get("x-token-msg"),
+                response.headers.get("x-served-by"),
+            )
+            extracted = _extract_token(request.url)
+            failed_token = extracted[1] if extracted else ""
+            new_token = self._refresh_token(failed_token)
+            if new_token and new_token != failed_token:
+                response.close()
+                retry_req = request.copy()
+                retry_req.url = _replace_token(request.url, new_token)
+                return super().send(retry_req, *args, **kwargs)
+        return response
+
+
 class AtresPlayer(_BuiltinAtresPlayer):
-    """Wraps upstream AtresPlayer to refresh signed CDN tokens on HTTP 492."""
+    """Wraps upstream AtresPlayer to mount AtresPlayerCDNAdapter on the live CDN."""
 
     def _get_streams(self):
         http = self.session.http
         orig_request = http.request
 
-        lock = threading.Lock()
-        state = {
-            "video_api_url": None,
-            "cdn_host": None,
-            "token": None,
-            "last_refresh": 0.0,
-        }
-
-        def refresh_token(failed_token: str) -> str | None:
-            with lock:
-                if state["token"] and state["token"] != failed_token:
-                    return state["token"]
-                now = time.monotonic()
-                if now - state["last_refresh"] < _REFRESH_COOLDOWN_SECS:
-                    return None
-                if not state["video_api_url"]:
-                    return None
-                state["last_refresh"] = now
-                res = orig_request(
-                    "GET",
-                    state["video_api_url"],
-                    acceptable_status=(200, 403),
-                )
-                data = res.json()
-                for src in data.get("sourcesLive", []):
-                    extracted = _extract_token(src.get("src", ""))
-                    if extracted and extracted[0] == state["cdn_host"]:
-                        state["token"] = extracted[1]
-                        log.info("Refreshed CDN token for %s", state["cdn_host"])
-                        return state["token"]
-                return None
-
-        def request_with_refresh(method, url, *args, **kwargs):
-            if isinstance(url, str) and state["cdn_host"] and state["token"]:
-                if urlparse(url).netloc == state["cdn_host"]:
-                    url = _replace_token(url, state["token"])
-
-            try:
-                res = orig_request(method, url, *args, **kwargs)
-            except Exception as err:
-                cause = getattr(err, "err", None) or err.__cause__
-                resp = getattr(cause, "response", None)
-                if (
-                    isinstance(cause, requests.HTTPError)
-                    and resp is not None
-                    and resp.status_code == 492
-                    and isinstance(url, str)
-                    and state["cdn_host"]
-                    and urlparse(url).netloc == state["cdn_host"]
-                ):
-                    log.warning(
-                        "HTTP 492 on %s (x-token-msg=%r, x-served-by=%r); refreshing token",
-                        state["cdn_host"],
-                        resp.headers.get("x-token-msg"),
-                        resp.headers.get("x-served-by"),
-                    )
-                    extracted = _extract_token(url)
-                    failed_token = extracted[1] if extracted else ""
-                    new_token = refresh_token(failed_token)
-                    if new_token and new_token != failed_token:
-                        retry_url = _replace_token(url, new_token)
-                        return orig_request(method, retry_url, *args, **kwargs)
-                raise
-
+        def capture_sources(method, url, *args, **kwargs):
+            res = orig_request(method, url, *args, **kwargs)
             if isinstance(res, dict) and "sourcesLive" in res:
-                state["video_api_url"] = url
+                http.request = orig_request
                 for _, src in sorted(
                     res["sourcesLive"],
                     key=lambda s: self._stream_priorities.get(s[0], -1),
@@ -121,13 +120,22 @@ class AtresPlayer(_BuiltinAtresPlayer):
                 ):
                     extracted = _extract_token(src)
                     if extracted:
-                        state["cdn_host"], state["token"] = extracted
+                        cdn_host, token = extracted
+                        adapter = AtresPlayerCDNAdapter(
+                            self.session,
+                            url,
+                            cdn_host,
+                            token,
+                        )
+                        http.mount(f"https://{cdn_host}/", adapter)
                         break
-
             return res
 
-        http.request = request_with_refresh
-        return super()._get_streams()
+        http.request = capture_sources
+        try:
+            yield from super()._get_streams()
+        finally:
+            http.request = orig_request
 
 
 __plugin__ = AtresPlayer
